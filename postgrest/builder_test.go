@@ -37,21 +37,29 @@ func newTestClient(t *testing.T, server *httptest.Server) *postgrest.Client {
 }
 
 // newSingularityServer answers every request as PostgREST refuses a singular
-// request whose result held no row or more than one: HTTP 406 with code
-// PGRST116 and the given details. The server closes when the test ends.
+// request whose result held no row or more than one, with the given details.
+// The server closes when the test ends.
 func newSingularityServer(t *testing.T, details string) *httptest.Server {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-		writer.WriteHeader(http.StatusNotAcceptable)
-		respond.JSON(t, writer, map[string]any{
-			"code":    "PGRST116",
-			"message": "JSON object requested, multiple (or no) rows returned",
-			"details": details,
-			"hint":    nil,
-		})
+		refuseSingular(t, writer, details)
 	}))
 	t.Cleanup(server.Close)
 	return server
+}
+
+// refuseSingular writes PostgREST's refusal of a singular request whose
+// result held no row or more than one: HTTP 406 with code PGRST116 and the
+// given details.
+func refuseSingular(t *testing.T, writer http.ResponseWriter, details string) {
+	t.Helper()
+	writer.WriteHeader(http.StatusNotAcceptable)
+	respond.JSON(t, writer, map[string]any{
+		"code":    "PGRST116",
+		"message": "JSON object requested, multiple (or no) rows returned",
+		"details": details,
+		"hint":    nil,
+	})
 }
 
 // TestCollectDecodesRows pins the read happy path end to end: rows decode
@@ -1233,5 +1241,107 @@ func TestCollectSingleMaybeWriteOtherNotAcceptableUnchanged(t *testing.T) {
 	}
 	if found || response != (postgrest.Response{}) {
 		t.Errorf("CollectSingleMaybe = (%v, %+v), want zero values", found, response)
+	}
+}
+
+// TestCollectSingleMaybeWriteToATableNamedRPC pins a defect in a write through
+// CollectSingleMaybe to a table named rpc, the path segment PostgREST mounts
+// its functions under. The write reaches the wire with the default plural
+// Accept header, as a function call does, so the server is not asked to count
+// the rows it affects.
+//
+// The handler answers as PostgREST answers a write that affects two rows.
+// Asked for the singular format, it refuses the write with 406 and PGRST116.
+// Otherwise it has made the write and answers with both rows, under the
+// status and Content-Range header PostgREST gives that kind of write. The
+// call counts the rows of that answer on the client, after the write:
+//   - an insert and a delete, whose Content-Range is */*, count as no row and
+//     yield the empty result with no error
+//   - an update, whose Content-Range spans both rows, fails with
+//     ErrTooManyRows built on the client, which is no *Error
+func TestCollectSingleMaybeWriteToATableNamedRPC(t *testing.T) {
+	rows := []instrument{{ID: 1, Name: "viola"}, {ID: 2, Name: "viola"}}
+	table := postgrest.From[instrument]("rpc")
+	testCases := []struct {
+		name         string
+		write        postgrest.Query[instrument]
+		wantMethod   string
+		status       int
+		contentRange string
+		wantErr      error
+		wantResponse postgrest.Response
+	}{
+		{
+			name:         "insert",
+			write:        table.Insert(rows...),
+			wantMethod:   http.MethodPost,
+			status:       http.StatusCreated,
+			contentRange: "*/*",
+			wantResponse: postgrest.Response{HTTPStatus: http.StatusCreated, Count: -1},
+		},
+		{
+			name:         "update",
+			write:        table.In("id", 1, 2).Update(map[string]any{"name": "viola"}),
+			wantMethod:   http.MethodPatch,
+			status:       http.StatusOK,
+			contentRange: "0-1/*",
+			wantErr:      postgrest.ErrTooManyRows,
+		},
+		{
+			name:         "delete",
+			write:        table.In("id", 1, 2).Delete(),
+			wantMethod:   http.MethodDelete,
+			status:       http.StatusOK,
+			contentRange: "*/*",
+			wantResponse: postgrest.Response{HTTPStatus: http.StatusOK, Count: -1},
+		},
+	}
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			var observed *http.Request
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+				observed = request.Clone(request.Context())
+				if request.Header.Get("Accept") == "application/vnd.pgrst.object+json" {
+					refuseSingular(t, writer, "The result contains 2 rows")
+					return
+				}
+				writer.Header().Set("Content-Type", "application/json")
+				writer.Header().Set("Content-Range", testCase.contentRange)
+				writer.WriteHeader(testCase.status)
+				respond.JSON(t, writer, rows)
+			}))
+			defer server.Close()
+
+			row, found, response, err := postgrest.CollectSingleMaybe(
+				t.Context(),
+				newTestClient(t, server),
+				testCase.write,
+			)
+
+			// Wrongly, the outcome is counted on the client, from the rows of a
+			// write the server has made.
+			if !errors.Is(err, testCase.wantErr) {
+				t.Fatalf("err = %v, want %v", err, testCase.wantErr)
+			}
+			if _, isServerError := errors.AsType[*postgrest.Error](err); isServerError {
+				t.Errorf("err = %v, want no *postgrest.Error", err)
+			}
+			if found || row != (instrument{}) {
+				t.Errorf("CollectSingleMaybe = (%+v, %v), want the empty result", row, found)
+			}
+			if response != testCase.wantResponse {
+				t.Errorf("response = %+v, want %+v", response, testCase.wantResponse)
+			}
+			if observed.Method != testCase.wantMethod {
+				t.Errorf("Method = %s, want %s", observed.Method, testCase.wantMethod)
+			}
+			if got, want := observed.URL.Path, "/rest/v1/rpc"; got != want {
+				t.Errorf("path = %q, want %q", got, want)
+			}
+			// Wrongly, the write asks for the plural format.
+			if got, want := observed.Header.Get("Accept"), "application/json"; got != want {
+				t.Errorf("Accept = %q, want %q", got, want)
+			}
+		})
 	}
 }

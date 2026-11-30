@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -171,6 +172,69 @@ func TestTransportFailureError(t *testing.T) {
 	want := `Get "https://PROJECT_ID.supabase.co/rest/v1/players": broken wire`
 	if err.Error() != want {
 		t.Errorf("Do error = %q, want %q", err, want)
+	}
+}
+
+// TestUnparsableLocation pins a defect in the error Do returns when a
+// redirect's Location header does not parse as a URL. The error is a
+// *url.Error whose URL keeps only the scheme, host and path of the request's
+// URL. Its cause is the one http.Client built, whose text quotes the Location
+// header whole, twice. A Location can hold a secret, such as the access token
+// in the redirect that ends a sign-in. A program that logs the error writes
+// that secret to its log. A response of any other status comes back with the
+// header as the server sent it.
+func TestUnparsableLocation(t *testing.T) {
+	const location = "/next%zz?access_token=USER_ACCESS_TOKEN"
+	testCases := []struct {
+		name         string
+		status       int
+		wantCause    string
+		wantLocation []string
+	}{
+		// Wrongly, the request fails with a cause that quotes the header.
+		{name: "redirect", status: http.StatusFound, wantCause: `failed to parse Location header "` + location + `": parse "` + location + `": invalid URL escape "%zz"`},
+		{name: "other status", status: http.StatusCreated, wantLocation: []string{location}},
+	}
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+				writer.Header().Set("Location", location)
+				writer.WriteHeader(testCase.status)
+			}))
+			defer server.Close()
+			projectConfiguration, err := configuration.New(core.ModulePathRoot, server.URL, "API_KEY")
+			if err != nil {
+				t.Fatalf("configuration.New: %v", err)
+			}
+			request, err := http.NewRequest(http.MethodGet, server.URL, nil)
+			if err != nil {
+				t.Fatalf("new request: %v", err)
+			}
+
+			response, err := projectConfiguration.HTTPClient().Do(request)
+			if testCase.wantCause != "" {
+				if _, ok := errors.AsType[*url.Error](err); !ok {
+					t.Fatalf("Do error = %v, want a *url.Error", err)
+				}
+				want := `Get "` + server.URL + `": ` + testCase.wantCause
+				if err.Error() != want {
+					t.Errorf("Do error = %q, want %q", err, want)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Do: %v", err)
+			}
+			if response.StatusCode != testCase.status {
+				t.Errorf("status = %d, want %d", response.StatusCode, testCase.status)
+			}
+			if got := response.Header.Values("Location"); !slices.Equal(got, testCase.wantLocation) {
+				t.Errorf("Location = %q, want %q", got, testCase.wantLocation)
+			}
+			if closeErr := response.Body.Close(); closeErr != nil {
+				t.Errorf("closing the response body: %v", closeErr)
+			}
+		})
 	}
 }
 

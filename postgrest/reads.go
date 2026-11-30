@@ -132,8 +132,7 @@ func isWrite(requestState request.Request) bool {
 	if method := requestState.Method(); method == http.MethodGet || method == http.MethodHead {
 		return false
 	}
-	path := requestState.Path()
-	return len(path) == 0 || path[0] != rpcPathSegment
+	return !isFunctionCall(requestState.Path())
 }
 
 // singleMaybeWrite sends the write in the singular format and resolves the
@@ -273,7 +272,7 @@ func send(ctx context.Context, client *Client, requestState request.Request, opt
 		return exchange.Result{}, Response{}, ErrMissingClient
 	}
 	if path := requestState.Path(); len(path) == 0 || slices.Contains(path, "") {
-		if len(path) == 2 && path[0] == rpcPathSegment {
+		if isFunctionCall(path) {
 			return exchange.Result{}, Response{}, ErrMissingFunction
 		}
 		return exchange.Result{}, Response{}, ErrMissingTable

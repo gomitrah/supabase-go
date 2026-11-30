@@ -5,6 +5,14 @@ All notable changes to this module will be documented in this file.
 This module is one of a number of modules defined in a multi-module repository.
 Refer to [GitHub `../DEVELOPMENT.md`](https://github.com/supabase/supabase-go/blob/main/DEVELOPMENT.md#changelogs) for further details on structure and format, and to [GitHub `../CHANGELOG.md`](https://github.com/supabase/supabase-go/blob/main/CHANGELOG.md) for sibling modules.
 
+## Unreleased
+
+### Fixed
+
+`CollectSingleMaybe`:  
+A write to a table named `rpc` is now counted by the server, as a write to any other table is, so one that affects more than one row is rolled back and fails with `ErrTooManyRows`.
+Before this fix it went out as a function call, so the server made the write whatever it affected, and an insert or delete yielded the empty result even for the row it wrote.
+
 ## `v0.1.0-alpha.4` (2026-11-27)
 
 ### Fixed

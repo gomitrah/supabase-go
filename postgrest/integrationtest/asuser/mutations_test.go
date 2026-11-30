@@ -818,17 +818,12 @@ func TestCollectSingleMaybeUpdateMatchingNoRows(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybeWriteToATableNamedRPC pins a defect in a write through
+// TestCollectSingleMaybeWriteToATableNamedRPC proves a write through
 // CollectSingleMaybe against real PostgREST, which serves a table named rpc at
-// the path segment it mounts its functions under. A write that affects two
-// rows of that table is made, not rolled back, and the call counts its rows
-// on the client afterwards:
-//   - an insert of two rows creates both and yields the empty result with no
-//     error
-//   - an update whose filter matches two rows changes both and fails with
-//     ErrTooManyRows built on the client, which is no *Error
-//   - a delete whose filter matches two rows removes both and yields the
-//     empty result with no error
+// the path segment it mounts its functions under, is counted by the server
+// like any other write. An insert of two rows, and an update or a delete whose
+// filter matches two seeded rows, is refused with 406 PGRST116, surfacing as
+// *Error wrapping ErrTooManyRows, and the table is as it was before the write.
 func TestCollectSingleMaybeWriteToATableNamedRPC(t *testing.T) {
 	client := newIntegrationClient(t)
 	table := postgrest.From[namedEntity]("rpc")
@@ -837,35 +832,27 @@ func TestCollectSingleMaybeWriteToATableNamedRPC(t *testing.T) {
 	}
 
 	testCases := []struct {
-		name         string
-		seed         []namedEntity
-		write        postgrest.Query[namedEntity]
-		wantErr      error
-		wantResponse postgrest.Response
-		ids          []any
-		wantRows     []namedEntity
+		name  string
+		seed  []namedEntity
+		write postgrest.Query[namedEntity]
+		ids   []any
 	}{
 		{
-			name:         "insert",
-			write:        table.Insert(named(1, "created"), named(2, "created")),
-			wantResponse: postgrest.Response{HTTPStatus: http.StatusCreated, Count: -1},
-			ids:          []any{1, 2},
-			wantRows:     []namedEntity{named(1, "created"), named(2, "created")},
+			name:  "insert",
+			write: table.Insert(named(1, "to create"), named(2, "to create")),
+			ids:   []any{1, 2},
 		},
 		{
-			name:     "update",
-			seed:     []namedEntity{named(3, "to change"), named(4, "to change")},
-			write:    table.Eq("name", "to change").Update(map[string]any{"name": "changed"}),
-			wantErr:  postgrest.ErrTooManyRows,
-			ids:      []any{3, 4},
-			wantRows: []namedEntity{named(3, "changed"), named(4, "changed")},
+			name:  "update",
+			seed:  []namedEntity{named(3, "to change"), named(4, "to change")},
+			write: table.Eq("name", "to change").Update(map[string]any{"name": "changed"}),
+			ids:   []any{3, 4},
 		},
 		{
-			name:         "delete",
-			seed:         []namedEntity{named(5, "to remove"), named(6, "to remove")},
-			write:        table.Eq("name", "to remove").Delete(),
-			wantResponse: postgrest.Response{HTTPStatus: http.StatusOK, Count: -1},
-			ids:          []any{5, 6},
+			name:  "delete",
+			seed:  []namedEntity{named(5, "to remove"), named(6, "to remove")},
+			write: table.Eq("name", "to remove").Delete(),
+			ids:   []any{5, 6},
 		},
 	}
 	for _, testCase := range testCases {
@@ -878,28 +865,26 @@ func TestCollectSingleMaybeWriteToATableNamedRPC(t *testing.T) {
 
 			row, found, response, err := postgrest.CollectSingleMaybe(t.Context(), client, testCase.write)
 
-			// Wrongly, the outcome is counted on the client, from the rows of a
-			// write the server has made.
-			if !errors.Is(err, testCase.wantErr) {
-				t.Fatalf("err = %v, want %v", err, testCase.wantErr)
+			typedError, isServerError := errors.AsType[*postgrest.Error](err)
+			if !isServerError {
+				t.Fatalf("want *postgrest.Error, got %T: %v", err, err)
 			}
-			if _, isServerError := errors.AsType[*postgrest.Error](err); isServerError {
-				t.Errorf("err = %v, want no *postgrest.Error", err)
+			if typedError.Code != "PGRST116" || typedError.HTTPStatus != http.StatusNotAcceptable {
+				t.Errorf("error = %+v, want PGRST116 at 406", typedError)
 			}
-			if found || row != (namedEntity{}) {
-				t.Errorf("CollectSingleMaybe = (%+v, %v), want the empty result", row, found)
+			if !errors.Is(err, postgrest.ErrTooManyRows) {
+				t.Errorf("err = %v, want it to wrap ErrTooManyRows", err)
 			}
-			if response != testCase.wantResponse {
-				t.Errorf("response = %+v, want %+v", response, testCase.wantResponse)
+			if found || row != (namedEntity{}) || response != (postgrest.Response{}) {
+				t.Errorf("CollectSingleMaybe = (%+v, %v, %+v), want zero values", row, found, response)
 			}
 
 			rows, _, err := postgrest.Collect(t.Context(), client, table.In("id", testCase.ids...).Order("id"))
 			if err != nil {
-				t.Fatalf("Collect after the write: %v", err)
+				t.Fatalf("Collect after the refused write: %v", err)
 			}
-			// Wrongly, the write to both rows stands.
-			if !slices.Equal(rows, testCase.wantRows) {
-				t.Errorf("rows after the write = %+v, want %+v", rows, testCase.wantRows)
+			if !slices.Equal(rows, testCase.seed) {
+				t.Errorf("rows after the refused write = %+v, want %+v (the write was not rolled back)", rows, testCase.seed)
 			}
 		})
 	}

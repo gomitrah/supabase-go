@@ -15,6 +15,13 @@ import (
 // endpoint under, so a call addresses rpc/<function>.
 const rpcPathSegment = "rpc"
 
+// isFunctionCall reports whether path addresses a function: two segments, the
+// first of which is rpcPathSegment. A path of one segment addresses a
+// relation, even one named rpc.
+func isFunctionCall(path []string) bool {
+	return len(path) == 2 && path[0] == rpcPathSegment
+}
+
 // RPC begins a call of the named Postgres function whose result decodes into T.
 // The call cannot execute until a result shape is chosen: [RPCBuilder.Rows] for
 // a function returning a set of rows, decoded one element into T by [Collect]

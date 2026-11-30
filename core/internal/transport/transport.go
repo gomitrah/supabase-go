@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/supabase/supabase-go/core"
@@ -32,8 +33,9 @@ type transport struct {
 // one, the X-Client-Info header that identifies entryModulePath, and writes
 // one debug log emission per round trip through logger. Its redirect policy is
 // client's own, confined by sameOriginRedirects to the origin of each
-// request. The input client is never mutated, so sharing [http.DefaultClient]
-// remains safe.
+// request. It returns a redirect whose Location header does not parse as a
+// URL as the redirect response itself, without that header. The input client
+// is never mutated, so sharing [http.DefaultClient] remains safe.
 //
 // entryModulePath must be one of the following, with its module linked into
 // the build, otherwise this function panics:
@@ -117,7 +119,8 @@ func sameOriginRedirects(checkRedirect func(*http.Request, []*http.Request) erro
 // to case. The transport never sets Authorization: that header carries an
 // end-user's JWT, supplied by the application when acting for a signed-in
 // user. Each round trip writes one debug log emission through the configured
-// logger.
+// logger. A redirect response whose Location header does not parse as a URL
+// is returned without that header.
 func (tr *transport) RoundTrip(request *http.Request) (*http.Response, error) {
 	clone := request.Clone(request.Context())
 
@@ -138,7 +141,48 @@ func (tr *transport) RoundTrip(request *http.Request) (*http.Response, error) {
 	start := time.Now()
 	response, err := tr.base.RoundTrip(clone)
 	tr.logRoundTrip(clone, response, err, time.Since(start))
+
+	if response != nil {
+		// Without this, the client would quote a Location it cannot parse, and any
+		// secret the header carries, in the error it fails the request with.
+		removeUnparsableLocation(response)
+	}
+
 	return response, err
+}
+
+// removeUnparsableLocation removes the Location header from response when
+// response has a 3xx status and the header does not parse as a URL.
+//
+// A redirect's Location can carry a secret, such as the access token in the
+// redirect that ends a sign-in. [http.Client] parses the header before its
+// redirect policy runs, and where the header ends up depends on the outcome:
+//   - a Location that parses is followed, or returned in the response, as the
+//     redirect policy decides
+//   - a Location that parses but that the redirect policy fails on goes into
+//     the URL of the error, a field that can be rewritten
+//   - a Location that does not parse is quoted whole in the cause of the error
+//     the request fails with
+//   - a redirect without a Location is returned as the response itself
+//
+// So a Location that does not parse is the only one that reaches the cause of
+// an error, which makes it the cue. Removing it turns that failure into the
+// last case above. The cause could not be cleaned afterwards instead. It has
+// no type of its own and wraps nothing, so only its wording identifies it. Go
+// does not promise to keep that wording.
+//
+// The check is [url.Parse], the parser [http.Client] reads a Location with, so
+// the two agree on which headers do not parse. Such a header is no use as a
+// URL, so removing it loses nothing a caller could follow. Any 3xx status
+// counts, not only those [http.Client] follows, so the removal holds whichever
+// statuses a later Go follows.
+func removeUnparsableLocation(response *http.Response) {
+	if response.StatusCode < 300 || response.StatusCode >= 400 {
+		return
+	}
+	if _, err := url.Parse(response.Header.Get("Location")); err != nil {
+		response.Header.Del("Location")
+	}
 }
 
 // logRoundTrip writes one debug log emission for the round trip, carrying the

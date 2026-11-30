@@ -175,24 +175,20 @@ func TestTransportFailureError(t *testing.T) {
 	}
 }
 
-// TestUnparsableLocation pins a defect in the error Do returns when a
-// redirect's Location header does not parse as a URL. The error is a
-// *url.Error whose URL keeps only the scheme, host and path of the request's
-// URL. Its cause is the one http.Client built, whose text quotes the Location
-// header whole, twice. A Location can hold a secret, such as the access token
-// in the redirect that ends a sign-in. A program that logs the error writes
-// that secret to its log. A response of any other status comes back with the
-// header as the server sent it.
+// TestUnparsableLocation proves that a redirect whose Location header does not
+// parse as a URL comes back from Do as the redirect response itself, without
+// that header. The request does not fail, so no error quotes the header. A
+// Location can hold a secret, such as the access token in the redirect that
+// ends a sign-in. A response of any other status comes back with the header
+// as the server sent it.
 func TestUnparsableLocation(t *testing.T) {
 	const location = "/next%zz?access_token=USER_ACCESS_TOKEN"
 	testCases := []struct {
 		name         string
 		status       int
-		wantCause    string
 		wantLocation []string
 	}{
-		// Wrongly, the request fails with a cause that quotes the header.
-		{name: "redirect", status: http.StatusFound, wantCause: `failed to parse Location header "` + location + `": parse "` + location + `": invalid URL escape "%zz"`},
+		{name: "redirect", status: http.StatusFound},
 		{name: "other status", status: http.StatusCreated, wantLocation: []string{location}},
 	}
 	for _, testCase := range testCases {
@@ -212,16 +208,6 @@ func TestUnparsableLocation(t *testing.T) {
 			}
 
 			response, err := projectConfiguration.HTTPClient().Do(request)
-			if testCase.wantCause != "" {
-				if _, ok := errors.AsType[*url.Error](err); !ok {
-					t.Fatalf("Do error = %v, want a *url.Error", err)
-				}
-				want := `Get "` + server.URL + `": ` + testCase.wantCause
-				if err.Error() != want {
-					t.Errorf("Do error = %q, want %q", err, want)
-				}
-				return
-			}
 			if err != nil {
 				t.Fatalf("Do: %v", err)
 			}

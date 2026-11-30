@@ -97,11 +97,19 @@ func WithHeader(key, value string) Option {
 
 // WithLogger sets the [slog.Logger] that receives the SDK's log emissions.
 // Without one the SDK is silent: every emission is discarded, and failures
-// reach the caller as returned errors regardless. The SDK emits once per
-// request round trip at [slog.LevelDebug], carrying the request method,
-// host, path, outcome (response status or transport error) and duration.
-// Bodies, query strings and header values are never logged. A nil logger is
-// ignored.
+// reach the caller as returned errors regardless. A nil logger is ignored.
+//
+// The SDK emits once per request round trip at [slog.LevelDebug], carrying
+// the request method, host, path, outcome and duration. Bodies, query strings
+// and header values are never logged.
+//
+// The outcome is the response status or, when the round trip fails, one word
+// for the kind of failure, never the text of the error:
+//   - timeout, when the deadline of the request's context or the Timeout of
+//     the HTTP client has passed, or when the failure reports itself a
+//     timeout, as a connection attempt that ran out of time does
+//   - canceled, when the request's context is canceled
+//   - other, for any other failure
 func WithLogger(logger *slog.Logger) Option {
 	return func(c *Configuration) {
 		if logger != nil {

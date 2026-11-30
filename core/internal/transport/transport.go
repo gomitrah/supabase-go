@@ -3,8 +3,11 @@
 package transport
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"time"
@@ -186,9 +189,11 @@ func removeUnparsableLocation(response *http.Response) {
 }
 
 // logRoundTrip writes one debug log emission for the round trip, carrying the
-// request method, host, path, outcome and duration. Bodies, query strings and
-// header values never appear in the emission. It writes nothing when the
-// logger does not enable the debug level.
+// request method, host, path, outcome and duration. The outcome is the
+// response's status or, for a round trip that failed, one word for the kind of
+// failure. Bodies, query strings, header values and the text of err never
+// appear in the emission. It writes nothing when the logger does not enable
+// the debug level.
 func (tr *transport) logRoundTrip(request *http.Request, response *http.Response, err error, duration time.Duration) {
 	ctx := request.Context()
 	if !tr.logger.Enabled(ctx, slog.LevelDebug) {
@@ -201,8 +206,41 @@ func (tr *transport) logRoundTrip(request *http.Request, response *http.Response
 		slog.Duration("duration", duration),
 	}
 	if err != nil {
-		tr.logger.LogAttrs(ctx, slog.LevelDebug, "supabase: request failed", append(attributes, slog.String("error", err.Error()))...)
+		tr.logger.LogAttrs(ctx, slog.LevelDebug, "supabase: request failed", append(attributes, slog.String("error", failureKind(ctx, err)))...)
 		return
 	}
 	tr.logger.LogAttrs(ctx, slog.LevelDebug, "supabase: request completed", append(attributes, slog.Int("status", response.StatusCode))...)
+}
+
+// failureKind returns the word that stands for err in the log emission of a
+// round trip that failed, where ctx is the context of its request:
+//   - "timeout" when the deadline of ctx has passed, or when err reports
+//     itself a timeout
+//   - "canceled" when ctx is canceled
+//   - "other" for any other failure
+//
+// The emission holds that word and never the text of err, which the transport
+// did not write. That text can quote what a server sent, such as a status
+// line or a header line that does not parse, and a transport the application
+// supplied can put anything into it, the request's query string included. The
+// caller still gets err itself, returned from the round trip.
+//
+// The word comes from ctx before err, because err alone does not always say.
+// When the Timeout of an [http.Client] passes, the client cancels a request
+// sent through this transport two ways at once. The request then fails with
+// [context.DeadlineExceeded] or with an error that reports nothing, by
+// whichever way wins. Either way, the deadline the client set on ctx has
+// passed. A context canceled with a cause fails its request with that cause,
+// not with [context.Canceled].
+func failureKind(ctx context.Context, err error) string {
+	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= 0 {
+		return "timeout"
+	}
+	if timeout, ok := errors.AsType[net.Error](err); ok && timeout.Timeout() {
+		return "timeout"
+	}
+	if ctx.Err() != nil {
+		return "canceled"
+	}
+	return "other"
 }

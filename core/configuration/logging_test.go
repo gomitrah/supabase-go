@@ -101,11 +101,11 @@ func (tr failingTransport) RoundTrip(*http.Request) (*http.Response, error) {
 	return nil, tr.err
 }
 
-// TestWithLoggerLogsTransportFailure pins a defect in the record the transport
-// writes for a round trip that fails. Whatever the kind of failure, the
-// record's error attribute holds the failure's own text. The SDK did not
-// write that text, and it can hold what the SDK says it never logs, as the
-// last case's does.
+// TestWithLoggerLogsTransportFailure proves that the record the transport
+// writes for a round trip that fails names the kind of failure in its error
+// attribute, as timeout, canceled or other, and never holds the failure's own
+// text. The SDK did not write that text, and it can hold what the SDK says it
+// never logs, as the last case's does.
 func TestWithLoggerLogsTransportFailure(t *testing.T) {
 	expired, cancelExpired := context.WithDeadline(t.Context(), time.Now().Add(-time.Minute))
 	defer cancelExpired()
@@ -128,11 +128,11 @@ func TestWithLoggerLogsTransportFailure(t *testing.T) {
 		// When the Timeout of an http.Client passes, the request can fail with
 		// this error, which reports no timeout. The deadline the client set on
 		// the request's context has passed.
-		{name: "deadline passed", ctx: expired, failure: errors.New("net/http: request canceled"), wantError: "net/http: request canceled"},
-		{name: "transport timeout", ctx: t.Context(), failure: &net.OpError{Op: "dial", Net: "tcp", Err: os.ErrDeadlineExceeded}, wantError: "dial tcp: i/o timeout"},
+		{name: "deadline passed", ctx: expired, failure: errors.New("net/http: request canceled"), wantError: "timeout"},
+		{name: "transport timeout", ctx: t.Context(), failure: &net.OpError{Op: "dial", Net: "tcp", Err: os.ErrDeadlineExceeded}, wantError: "timeout"},
 		// A context canceled with a cause fails its request with that cause.
-		{name: "context canceled", ctx: canceled, failure: shuttingDown, wantError: "shutting down"},
-		{name: "malformed status line", ctx: t.Context(), failure: malformedStatus, wantError: `malformed HTTP status code "200/?access_token=USER_ACCESS_TOKEN"`},
+		{name: "context canceled", ctx: canceled, failure: shuttingDown, wantError: "canceled"},
+		{name: "malformed status line", ctx: t.Context(), failure: malformedStatus, wantError: "other"},
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {

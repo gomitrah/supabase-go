@@ -153,7 +153,7 @@ func TestWithHeaderClientInfoReplacesTheSDKValue(t *testing.T) {
 // the scheme, host and path of the request's URL.
 func TestTransportFailureError(t *testing.T) {
 	projectConfiguration, err := configuration.New(core.ModulePathRoot, "https://PROJECT_ID.supabase.co", "API_KEY",
-		configuration.WithHTTPClient(&http.Client{Transport: failingTransport{}}))
+		configuration.WithHTTPClient(&http.Client{Transport: failingTransport{err: errBrokenWire}}))
 	if err != nil {
 		t.Fatalf("configuration.New: %v", err)
 	}

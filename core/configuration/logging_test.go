@@ -1,12 +1,16 @@
 package configuration_test
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/supabase/supabase-go/core"
 	"github.com/supabase/supabase-go/core/configuration"
@@ -88,43 +92,81 @@ func TestWithLoggerEmitsOneDebugLogPerRequest(t *testing.T) {
 // errBrokenWire stands in for a network-level transport failure.
 var errBrokenWire = errors.New("broken wire")
 
-// failingTransport fails every round trip with errBrokenWire.
-type failingTransport struct{}
-
-func (failingTransport) RoundTrip(*http.Request) (*http.Response, error) {
-	return nil, errBrokenWire
+// failingTransport fails every round trip with err.
+type failingTransport struct {
+	err error
 }
 
+func (tr failingTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, tr.err
+}
+
+// TestWithLoggerLogsTransportFailure pins a defect in the record the transport
+// writes for a round trip that fails. Whatever the kind of failure, the
+// record's error attribute holds the failure's own text. The SDK did not
+// write that text, and it can hold what the SDK says it never logs, as the
+// last case's does.
 func TestWithLoggerLogsTransportFailure(t *testing.T) {
-	handler := &capturingHandler{}
-	projectConfiguration, err := configuration.New(core.ModulePathRoot, "https://PROJECT_ID.supabase.co", "API_KEY",
-		configuration.WithHTTPClient(&http.Client{Transport: failingTransport{}}),
-		configuration.WithLogger(slog.New(handler)))
-	if err != nil {
-		t.Fatalf("configuration.New: %v", err)
+	expired, cancelExpired := context.WithDeadline(t.Context(), time.Now().Add(-time.Minute))
+	defer cancelExpired()
+	shuttingDown := errors.New("shutting down")
+	canceled, cancel := context.WithCancelCause(t.Context())
+	cancel(shuttingDown)
+	// Go's response parser quotes a status line that does not parse. This one
+	// holds a token.
+	_, malformedStatus := http.ReadResponse(bufio.NewReader(strings.NewReader("HTTP/1.1 200/?access_token=USER_ACCESS_TOKEN\r\n\r\n")), nil)
+	if malformedStatus == nil {
+		t.Fatal("http.ReadResponse parsed the status line, want it to fail")
 	}
 
-	request, err := http.NewRequest(http.MethodGet, "https://PROJECT_ID.supabase.co/rest/v1/instruments", nil)
-	if err != nil {
-		t.Fatalf("new request: %v", err)
+	testCases := []struct {
+		name      string
+		ctx       context.Context
+		failure   error
+		wantError string
+	}{
+		// When the Timeout of an http.Client passes, the request can fail with
+		// this error, which reports no timeout. The deadline the client set on
+		// the request's context has passed.
+		{name: "deadline passed", ctx: expired, failure: errors.New("net/http: request canceled"), wantError: "net/http: request canceled"},
+		{name: "transport timeout", ctx: t.Context(), failure: &net.OpError{Op: "dial", Net: "tcp", Err: os.ErrDeadlineExceeded}, wantError: "dial tcp: i/o timeout"},
+		// A context canceled with a cause fails its request with that cause.
+		{name: "context canceled", ctx: canceled, failure: shuttingDown, wantError: "shutting down"},
+		{name: "malformed status line", ctx: t.Context(), failure: malformedStatus, wantError: `malformed HTTP status code "200/?access_token=USER_ACCESS_TOKEN"`},
 	}
-	if _, err := projectConfiguration.HTTPClient().Do(request); !errors.Is(err, errBrokenWire) {
-		t.Fatalf("Do error = %v, want the transport failure to reach the caller", err)
-	}
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			handler := &capturingHandler{}
+			projectConfiguration, err := configuration.New(core.ModulePathRoot, "https://PROJECT_ID.supabase.co", "API_KEY",
+				configuration.WithHTTPClient(&http.Client{Transport: failingTransport{err: testCase.failure}}),
+				configuration.WithLogger(slog.New(handler)))
+			if err != nil {
+				t.Fatalf("configuration.New: %v", err)
+			}
 
-	if len(handler.records) != 1 {
-		t.Fatalf("emissions = %d, want 1", len(handler.records))
-	}
-	record := handler.records[0]
-	if record.Message != "supabase: request failed" {
-		t.Errorf("message = %q, want %q", record.Message, "supabase: request failed")
-	}
-	attributes := attributesOf(record)
-	if !strings.Contains(attributes["error"], errBrokenWire.Error()) {
-		t.Errorf("error attribute = %q, want it to carry %q", attributes["error"], errBrokenWire)
-	}
-	if _, present := attributes["status"]; present {
-		t.Errorf("status attribute = %q, want it absent when no response arrived", attributes["status"])
+			request, err := http.NewRequestWithContext(testCase.ctx, http.MethodGet, "https://PROJECT_ID.supabase.co/rest/v1/instruments", nil)
+			if err != nil {
+				t.Fatalf("new request: %v", err)
+			}
+			if _, err := projectConfiguration.HTTPClient().Do(request); !errors.Is(err, testCase.failure) {
+				t.Fatalf("Do error = %v, want the transport failure to reach the caller", err)
+			}
+
+			if len(handler.records) != 1 {
+				t.Fatalf("emissions = %d, want 1", len(handler.records))
+			}
+			record := handler.records[0]
+			if record.Message != "supabase: request failed" {
+				t.Errorf("message = %q, want %q", record.Message, "supabase: request failed")
+			}
+			attributes := attributesOf(record)
+			if attributes["error"] != testCase.wantError {
+				t.Errorf("error attribute = %q, want %q", attributes["error"], testCase.wantError)
+			}
+			if _, present := attributes["status"]; present {
+				t.Errorf("status attribute = %q, want it absent when no response arrived", attributes["status"])
+			}
+		})
 	}
 }
 

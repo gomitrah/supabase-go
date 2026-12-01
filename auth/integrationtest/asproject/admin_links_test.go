@@ -100,7 +100,7 @@ func TestAdminGenerateLinks(t *testing.T) {
 	}
 
 	// The email-change pair needs secure email change, which the local
-	// stack's config.toml enables via double_confirm_changes.
+	// stack turns on by default through auth.email.double_confirm_changes.
 	newEmail := testkit.UniqueEmail(t)
 	toCurrent, err := admin.GenerateLink(ctx, auth.NewLinkRequest(email).EmailChangeToCurrent(newEmail))
 	if err != nil {

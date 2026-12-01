@@ -501,9 +501,9 @@ Distinguishing "the server answered with an error" (`*Error`) from "we never got
 ## Integration harness: pinned-binary Supabase CLI, minimal services, floor + stable matrix
 
 **What**:  
-CI's integration job and local runs share [`scripts/integration-test.sh`](scripts/integration-test.sh): a pinned, checksum-verified Supabase CLI release binary starts a disposable local stack from committed configuration (minimal `config.toml`, schema migrations, data-only `seed.sql`), then env-gated integration tests run under `-race` on the same floor + stable matrix as build-and-test.
+CI's integration job and local runs share [`scripts/integration-test.sh`](scripts/integration-test.sh): a pinned, checksum-verified Supabase CLI release binary starts a disposable local stack from committed configuration (minimal `config.jsonc`, schema migrations, data-only `seed.sql`), then env-gated integration tests run under `-race` on the same floor + stable matrix as build-and-test.
 The tests live in `integrationtest` modules beside the code they exercise, consuming only the public API, and selection is by the package boundary alone: the script runs every package in each, with no `-run` name filter, under the key posture its `asuser` or `asproject` directory declares, while the fast tier additionally vets the modules for compile signal.
-The mechanics whose reasons concern single files - the CLI fetch route, the disposable project-directory copy, which services run - carry those reasons as comments in the script and in [`config.toml`](integration-testing/supabase/config.toml).
+The mechanics whose reasons concern single files - the CLI fetch route, the disposable project-directory copy, which services run - carry those reasons as comments in the script and in [`config.jsonc`](integration-testing/supabase/config.jsonc).
 
 **Why**:  
 Every unused service stays disabled because this harness's startup time and flakiness set the floor for all future CI.

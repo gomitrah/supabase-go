@@ -13,8 +13,8 @@
 #
 # Bump SUPABASE_CLI_VERSION and the checksums together, via
 # scripts/upgrade-to-latest-supabase-cli.sh. If the new CLI changes the
-# config.toml schema then integration-testing/supabase/config.toml may also
-# need to be updated.
+# config schema then integration-testing/supabase/config.jsonc may also need
+# to be updated.
 set -euo pipefail
 
 source "$(dirname "$0")/common.sh"
@@ -77,7 +77,7 @@ echo "Integration Test..."
 # absolute path keeps every invocation location-independent; in particular
 # the EXIT trap fires from whatever directory the script is in by then.
 # Stopping from a copy still finds the running stack, which the CLI
-# identifies by the project_id in config.toml, not by path.
+# identifies by the project_id in config.jsonc, not by path.
 project_directory="$(mktemp -d)"
 cp -R integration-testing/. "${project_directory}/"
 
@@ -92,13 +92,9 @@ echo "==> starting local stack (pinned CLI $("${SUPABASE_CLI}" --version))"
 "${SUPABASE_CLI}" --workdir "${project_directory}" start
 
 # Read the stack's URL and keys for the tests. `status -o env` prints
-# KEY="value" lines. The stack's API keys - PUBLISHABLE_KEY included - are
-# emitted only while the auth service is enabled (verified in the pinned CLI's
-# status.go), which is why integration/supabase/config.toml keeps auth on.
-# PUBLISHABLE_KEY is the successor to the deprecated ANON_KEY and is what the
-# CLI repository's own e2e tests consume. SECRET_KEY is the privileged
-# counterpart. Neither is exported here: each is handed below only to the
-# code whose posture holds it.
+# KEY="value" lines. PUBLISHABLE_KEY is the successor to the deprecated
+# ANON_KEY. SECRET_KEY is the privileged counterpart. Neither is exported here:
+# each is handed below only to the code whose posture holds it.
 eval "$("${SUPABASE_CLI}" --workdir "${project_directory}" status -o env)"
 
 # The modules with an adjacent integrationtest module, the root module as '.' -

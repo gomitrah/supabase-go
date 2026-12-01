@@ -19,7 +19,7 @@ set -euo pipefail
 
 source "$(dirname "$0")/common.sh"
 
-SUPABASE_CLI_VERSION="3.3.0"
+SUPABASE_CLI_VERSION="3.4.0"
 
 case "$(uname -s)" in
   Linux) cli_os="linux" ;;
@@ -35,10 +35,10 @@ esac
 # rewrites each arm's checksum in place, looked up by archive name in the
 # release's checksums.txt.
 case "${cli_os}_${cli_arch}" in
-  darwin_amd64) cli_sha256="7104b653207224c49092cad5ae6f9254068c2a8f56a308055b3e6eade4f71402" ;;
-  darwin_arm64) cli_sha256="81a3bcac6d5fe8381882930fc5c3f27ae0ad28f61d72fbcc47cd910fe0845365" ;;
-  linux_amd64) cli_sha256="8d12731ae522a8f263170ca719b33f163dd05f4365ae6c22b31714dfa1e92b9b" ;;
-  linux_arm64) cli_sha256="d98ecc5e323d59f0d1c744ff5ce779098230002d8ba1df5576809f52f47746ac" ;;
+  darwin_amd64) cli_sha256="1b15b8d81593b164bd5eedb97a8e6001c32c7a90c09ff5b45a24402bc71ed367" ;;
+  darwin_arm64) cli_sha256="630cf3f52821c33ed6023e7f395e1deaf5cc07c0a88b7e1aaf25966c1fca996d" ;;
+  linux_amd64) cli_sha256="d82f8fc8a1611c45b9422b10378f61df614325f7e25624acda3704544513d6ac" ;;
+  linux_arm64) cli_sha256="35f211ede3b4b6ae479cb6aaf6f323dbf56f7268dab503cf4f549b2973580402" ;;
   *) echo "No pinned checksum for ${cli_os}_${cli_arch}" >&2; exit 1 ;;
 esac
 

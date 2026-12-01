@@ -222,6 +222,22 @@ sudo apt-get install --no-install-recommends gcc libc6-dev
 
 This avoids the heavier weight `build-essential` meta-package, as well as optional dependencies like man pages and extra tooling (what `--no-install-recommends` strips away).
 
+## Secure Design and Coding
+
+This SDK is built for backend applications that will often hold the Supabase project's secret key, a heavy responsibility. The README's [Security](.github/README.md#security) section lists what the SDK promises its users.
+
+- **Credentials stay with the project.** The project key travels on the `apikey` header only, and only to the origin of the project URL. A redirect to any other origin is never followed, because the key would be sent there too. An end user's access token travels on `Authorization` only and is never derived from the project key.
+- **Secrets stay out of the SDK's log emissions.** No emission, at any level, holds a credential, a token, a body, a query string or a header value. Text from a server can hold one, and so can an error's text, so log neither. Log a value that cannot hold one, such as a status code, a duration or one word from a fixed set. The exception is what the application's own code raised, such as a session listener's panic, which nothing else reports.
+- **The SDK puts no secret into an error.** Its own text never holds the project key, a token or a header value, and it names a failed request's URL by scheme, host and path alone. A server's message and a wrapped cause keep their own text, which goes to the caller. Where a cause would quote a secret, prevent the cause, as the SDK does for a redirect whose `Location` header does not parse.
+- **Never decide by an error's wording.** The text of an error, or of a server's message, can change in any release. Classify a failure by its type, by its status or error code or by the request's context.
+- **Caller input is data.** Text from the caller, such as a table name or a filter value, never changes the structure of a request or how the SDK treats it. A table named `rpc` is still a table. A method that sends the caller's own syntax says so in its doc comment, as `RawLiteralCondition` does.
+- **Fail closed.** A failure never widens what a call may do. An `AccessTokenProvider` that fails stops its call rather than letting it reach the service under the project key's own role.
+- **A credential written here is public.** Examples, docs and tests hold only placeholders, fixtures and values for the local stack. None tells a reader to use one on a real project.
+- **Examples and docs never overstate what a privileged action does.** Banning a user, for instance, leaves the access tokens already issued valid until they expire, and the example says so.
+- **A suppression is a red flag.** Before suppressing a finding of gosec or another analyzer, find out why the tool fires and look for a design that needs no suppression. One that remains states what the tool assumes and why that is false at that site.
+- **A security fix proves the defect first.** Its first commit adds a test that passes with the defect in place. The second fixes the defect and changes only what that test expects.
+- **Report a vulnerability privately.** Use the organization's [security policy](https://github.com/supabase/.github/blob/main/SECURITY.md), never a public issue.
+
 ## Supply-chain pinning
 
 Everything we execute from outside the repository is pinned to an immutable digest, and that applies to **both** GitHub Actions and our Go tooling - first-party included, with no exemption.
@@ -285,6 +301,7 @@ Concretely:
     - The reasoning behind a design often belongs in [`decisions.md`](decisions.md), but check the advice at the top of that file for when to use it and when not to use
     - Working procedures belong here in [`DEVELOPMENT.md`](DEVELOPMENT.md)
     - A comment that argues for its own design has leaked
+    - A security control is the exception: its comment may say what exposure it closes and why a simpler design would not, so a maintainer does not remove it as clutter
 - **Self-contained at the boundary.** Never document an identifier by pointing at its neighbors: no "mirrors the reference implementation", no "same pattern as package X", no "the Y job relies on this", nor any other note about what upstream or downstream code happens to do. When a collaborator's behavior constrains this interface, state the resulting obligation as this interface's own ("the path is not escaped here, so it must be escaped on query assembly") without touring the collaborator.
 - **No provenance notes on received values.** A type whose values a caller receives rather than constructs states what a value is and guarantees, never which function returns it: no "instances come only from [X]". The producer's own signature and doc carry that fact, and unexported fields already enforce exclusive construction at compile time. Pointing a type the caller must build at its constructor states an obligation, not provenance ("the zero value is not usable, so build it with [New]"), and an error naming the operations that report it states the condition under which it arises ("reported by [X] when ...").
 - **No language tutoring.** State what is returned or accepted, as types and sentinels. Do not teach `errors.Is` / `errors.As` mechanics, struct tag semantics or any other standard craft - the reader, human or AI, knows their tools.
@@ -338,6 +355,7 @@ Anything a reader can discover from the entry points themselves - signatures, fi
 
 ## Concurrency
 
+- **Hold no lock that guards state across I/O.** Network requests and session-store writes run with it released. A call that waits for another call's result stops waiting when its own context ends.
 - **Release every lock by `defer`.** Follow each `Lock` immediately with `defer Unlock`, giving a critical section that must end mid-function a function of its own, so a panic recovered further up the stack never leaves a lock held.
 
 ## Testing conventions

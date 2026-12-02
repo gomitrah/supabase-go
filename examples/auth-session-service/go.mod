@@ -11,7 +11,7 @@ require (
 	golang.org/x/sync v0.24.0
 )
 
-require github.com/supabase/supabase-go/core v0.1.0-alpha.5 // indirect
+require github.com/supabase/supabase-go/core v0.1.0-alpha.6 // indirect
 
 replace (
 	github.com/supabase/supabase-go/auth => ../../auth

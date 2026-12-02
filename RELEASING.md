@@ -73,6 +73,7 @@ Tag pushes order themselves: the workflow derives dependency order from the sibl
 
 6. :robot: The release-tags workflow runs on the landing commit, finds each released module's newest declared version untagged and pushes the missing release tags in dependency order.
    Its run summary lists what it tagged - or states plainly that it detected no release, which is what every ordinary merge to `main` shows.
+   When it pushed at least one tag, its `published` job records the release as a deployment in the `production` environment, which Swarmia counts for engineering metrics.
    If the run fails or its summary surprises you, see [Troubleshooting](#troubleshooting).
 
 7. :technologist: Seed the public Go module ecosystem: from [the GitHub Actions tab](https://github.com/supabase/supabase-go/actions), run the [Seed Release workflow](.github/workflows/seed-release.yml) on `main`, leaving its `landing-commit` input empty.

@@ -7,9 +7,9 @@ module github.com/supabase/supabase-go/examples/database-standalone
 
 go 1.26
 
-require github.com/supabase/supabase-go/postgrest v0.1.0-alpha.4
+require github.com/supabase/supabase-go/postgrest v0.1.0-alpha.5
 
-require github.com/supabase/supabase-go/core v0.1.0-alpha.5 // indirect
+require github.com/supabase/supabase-go/core v0.1.0-alpha.6 // indirect
 
 replace (
 	github.com/supabase/supabase-go/core => ../../core

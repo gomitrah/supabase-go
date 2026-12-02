@@ -8,13 +8,13 @@ module github.com/supabase/supabase-go/examples/rls-backend
 go 1.26
 
 require (
-	github.com/supabase/supabase-go v0.1.0-alpha.7
-	github.com/supabase/supabase-go/postgrest v0.1.0-alpha.4
+	github.com/supabase/supabase-go v0.1.0-alpha.8
+	github.com/supabase/supabase-go/postgrest v0.1.0-alpha.5
 )
 
 require (
-	github.com/supabase/supabase-go/auth v0.1.0-alpha.6 // indirect
-	github.com/supabase/supabase-go/core v0.1.0-alpha.5 // indirect
+	github.com/supabase/supabase-go/auth v0.1.0-alpha.7 // indirect
+	github.com/supabase/supabase-go/core v0.1.0-alpha.6 // indirect
 )
 
 replace (

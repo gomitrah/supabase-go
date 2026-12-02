@@ -507,7 +507,8 @@ The mechanics whose reasons concern single files - the CLI fetch route, the disp
 
 **Why**:  
 Every unused service stays disabled because this harness's startup time and flakiness set the floor for all future CI.
-Schema lives in `migrations/` and only data in `seed.sql` because the CLI applies the seed as a single batch whose statements are prepared before earlier ones execute, so DDL cannot ride with inserts that depend on it (SQLSTATE 42P01 on a fresh stack).
+Schema lives in `migrations/` and only data in `seed.sql` because Supabase's seeding guidance keeps seed files to data.
+Declarative schema files under `supabase/schemas/` would not remove the migrations, because the CLI turns them into more migration files rather than applying them, adding a generated copy of the schema to keep in step and a diff engine between the SQL the tests depend on and the database they run against.
 A name-anchored `-run` filter (`^TestIntegration`) would spare the unit-tier re-run, but its failure mode is silence - a test named outside the anchor compiles cleanly, never runs and lets the suite pass vacuously - whereas the re-run it prevents is hermetic and costs seconds.
 The dedicated test-only package makes the consumer stance structural (every test package is external, so unexported access never exists to lose) and keeps suite selection independent of function names.
 The floor leg exists because only a live-stack run exercises the consumer floor end to end on the floor toolchain, and the legs run in parallel so wall-clock cost is unchanged.

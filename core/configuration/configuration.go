@@ -204,12 +204,14 @@ func (c *Configuration) Retry() bool {
 //     [WithHTTPClient] decides, or up to ten in a row when there is none
 //   - anywhere else, it never follows the redirect, whatever that
 //     CheckRedirect decides, and Do returns the redirect response itself
+//   - nowhere, when its Location header does not parse as a URL, so Do
+//     returns the redirect response itself, without that header
 //
 // When Do fails, it returns a *url.Error, as [http.Client.Do] does, whose URL
-// holds only the scheme, host and path of the request's URL, so the error's
-// text leaves out the query string and any user information. Its Op and Err
-// are those that [http.Client.Do] returned, so [errors.Is], [errors.As] and
-// its Timeout method answer as they would for that error.
+// holds only the scheme, host and path of the request's URL, without the
+// query string or any user information. Its Op and Err are those that
+// [http.Client.Do] returned, so [errors.Is], [errors.As] and its Timeout
+// method answer as they would for that error.
 func (c *Configuration) HTTPClient() HTTPClient {
 	return redactingClient{c.httpClient}
 }

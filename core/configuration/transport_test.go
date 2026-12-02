@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -171,6 +172,55 @@ func TestTransportFailureError(t *testing.T) {
 	want := `Get "https://PROJECT_ID.supabase.co/rest/v1/players": broken wire`
 	if err.Error() != want {
 		t.Errorf("Do error = %q, want %q", err, want)
+	}
+}
+
+// TestUnparsableLocation proves that a redirect whose Location header does not
+// parse as a URL comes back from Do as the redirect response itself, without
+// that header. The request does not fail, so no error quotes the header. A
+// Location can hold a secret, such as the access token in the redirect that
+// ends a sign-in. A response of any other status comes back with the header
+// as the server sent it.
+func TestUnparsableLocation(t *testing.T) {
+	const location = "/next%zz?access_token=USER_ACCESS_TOKEN"
+	testCases := []struct {
+		name         string
+		status       int
+		wantLocation []string
+	}{
+		{name: "redirect", status: http.StatusFound},
+		{name: "other status", status: http.StatusCreated, wantLocation: []string{location}},
+	}
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+				writer.Header().Set("Location", location)
+				writer.WriteHeader(testCase.status)
+			}))
+			defer server.Close()
+			projectConfiguration, err := configuration.New(core.ModulePathRoot, server.URL, "API_KEY")
+			if err != nil {
+				t.Fatalf("configuration.New: %v", err)
+			}
+			request, err := http.NewRequest(http.MethodGet, server.URL, nil)
+			if err != nil {
+				t.Fatalf("new request: %v", err)
+			}
+
+			response, err := projectConfiguration.HTTPClient().Do(request)
+			if err != nil {
+				t.Fatalf("Do: %v", err)
+			}
+			if response.StatusCode != testCase.status {
+				t.Errorf("status = %d, want %d", response.StatusCode, testCase.status)
+			}
+			if got := response.Header.Values("Location"); !slices.Equal(got, testCase.wantLocation) {
+				t.Errorf("Location = %q, want %q", got, testCase.wantLocation)
+			}
+			if closeErr := response.Body.Close(); closeErr != nil {
+				t.Errorf("closing the response body: %v", closeErr)
+			}
+		})
 	}
 }
 

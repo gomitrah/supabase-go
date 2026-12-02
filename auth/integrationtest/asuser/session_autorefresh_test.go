@@ -29,7 +29,7 @@ func TestAutoRefreshAgainstStack(t *testing.T) {
 		t.Fatalf("GetClaims after sign-in: %v", err)
 	}
 	if lifetime := time.Until(signedIn.Claims().ExpiresAt()); lifetime > 100*time.Second {
-		t.Fatalf("access token expires %s after sign-in, want at most 100s: [auth] jwt_expiry in integration-testing/supabase/config.toml must stay at 100", lifetime.Round(time.Second))
+		t.Fatalf("access token expires %s after sign-in, want at most 100s: auth.jwt_expiry in integration-testing/supabase/config.jsonc must stay at 100", lifetime.Round(time.Second))
 	}
 
 	refreshed := make(chan auth.SessionEvent, 1)

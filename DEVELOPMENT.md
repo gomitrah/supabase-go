@@ -81,10 +81,10 @@ The repository's structure is guarded too. Two files must exist: [`doc.go`](doc.
 ./scripts/check-repository-structure.sh
 ```
 
-To run the whole fast tier before pushing - build and unit test plus the module-path, workspace-consistency and repository-structure guards, lint, vulnerabilities and spelling - use the aggregate:
+To run them all in one go - build and unit test plus the module-path, workspace-consistency and repository-structure guards, lint, vulnerabilities and spelling - use the aggregate:
 
 ```bash
-./scripts/check-fast.sh
+./scripts/check-all-except-integration-tests.sh
 ```
 
 ### Checking doc-comment URLs
@@ -95,7 +95,7 @@ Doc comments across the published modules link out to external documentation, an
 ./scripts/comment-check.sh
 ```
 
-It probes live websites, so it is deliberately not part of `./scripts/check-fast.sh`. CI runs it as its own `comment-check` job; locally, run it on demand - typically after editing doc comments that carry URLs, or to reproduce a failure of that CI job.
+It probes live websites, so it is deliberately not part of `./scripts/check-all-except-integration-tests.sh` or `./scripts/check-all.sh`. CI runs it as its own `comment-check` job; locally, run it on demand - typically after editing doc comments that carry URLs, or to reproduce a failure of that CI job.
 
 ### Running checks at the consumer floor
 
@@ -107,7 +107,7 @@ GOTOOLCHAIN=go1.26.8 ./scripts/telemetry-test.sh
 GOTOOLCHAIN=go1.26.8 ./scripts/integration-test.sh
 ```
 
-Pin the toolchain this way only for those three scripts - they are exactly what CI runs at the floor. Do not pin it for the remaining checks, nor for the `check-fast.sh` aggregate that includes them: `lint.sh` and `check-workspace-consistency.sh` build and load the developer tooling under [`tools/go`](tools/go/), which may legitimately require a newer Go than the SDK supports for consumers (gopls already does), so under an old pinned toolchain those scripts fail with Go version errors that say nothing about consumer compatibility.
+Pin the toolchain this way only for those three scripts - they are exactly what CI runs at the floor. Do not pin it for the remaining checks, nor for the `check-all-except-integration-tests.sh` and `check-all.sh` aggregates that include them: `lint.sh` and `check-workspace-consistency.sh` build and load the developer tooling under [`tools/go`](tools/go/), which may legitimately require a newer Go than the SDK supports for consumers (gopls already does), so under an old pinned toolchain those scripts fail with Go version errors that say nothing about consumer compatibility.
 
 You can discover the current, full version number for a particular major version of Go (in this example, for Go `1.26`):
 
@@ -117,7 +117,7 @@ curl -s "https://go.dev/dl/?mode=json" | jq -r '.[].version | select(startswith(
 
 ### Fixing Formatting for `gofumpt`
 
-When running [`lint.sh`](scripts/lint.sh), either directly or via [`check-fast.sh`](scripts/check-fast.sh), you may see a message in this form:
+When running [`lint.sh`](scripts/lint.sh), either directly or via [`check-all-except-integration-tests.sh`](scripts/check-all-except-integration-tests.sh), you may see a message in this form:
 
 ```
 gofumpt would reformat:
@@ -134,22 +134,33 @@ This ensures you fix the formatting using the exact versions of tools used by ou
 
 ### Integration tests
 
-The fast tier above needs only the repository's own toolchains (Go, plus Node for the spell check) so should be treated as the default gate before every push. The second tier exercises the SDK against a local Supabase stack (Postgres + PostgREST), has prerequisites and takes longer to run. Prerequisites:
+The checks above need only the repository's own toolchains (Go, plus Node for the spell check). The integration tests exercise the SDK against a local Supabase stack (Postgres, PostgREST and Auth). The stack runs on the Supabase CLI's [native runtime](https://supabase.com/docs/guides/local-development/docker-and-native-runtimes). Prerequisites:
 
-- **Docker**: Installed and running - the stack's services are containers.
+- **A platform the native runtime supports**: macOS 14 or later on Apple silicon, or Linux on `amd64` or `arm64` with glibc 2.35 or later (Ubuntu 22.04 or later), as a user other than root - see Supabase's [native runtime requirements](https://supabase.com/docs/guides/local-development/docker-and-native-runtimes#native-runtime-requirements).
 - **`curl`**: The script fetches the version-pinned Supabase CLI binary from its GitHub release on first run, verifies it against a committed SHA-256 and installs it into Go's own bin directory (`$(go env GOPATH)/bin`).
-- **Network and disk on first run**: The CLI download and the stack's container images are fetched once and cached.
-- **Free ports**: The stack binds the API on `14321` and Postgres on `14322`.
+- **Network and disk on first run**: The CLI download and the stack's service archives are fetched once and cached, the archives under `~/.supabase/cache/stack`.
 
 ```bash
 ./scripts/integration-test.sh
 ```
 
-The script starts the stack against a disposable copy of [`integration-testing/`](integration-testing/), running each `integrationtest` module's tests under `-race`. A plain `go test ./...` in a published module never runs these tests - each `integrationtest` directory is its own non-published module outside its parent's package pattern, and the tests are environment-gated besides - so the fast tier stays Docker-free by construction.
+The script starts the stack against a disposable copy of [`integration-testing/`](integration-testing/), running each `integrationtest` module's tests under `-race`, and destroys the stack on exit. A plain `go test ./...` in a published module never runs these tests - each `integrationtest` directory is its own non-published module outside its parent's package pattern, and the tests are environment-gated besides - so `./scripts/check-all-except-integration-tests.sh` never needs the stack by construction.
 
-Integration tests live in adjacent `integrationtest` modules - one beside each module with integration coverage, sharing fixtures (stack credentials, end-user signup) through the non-published [`integration-testing/testkit` module](integration-testing/testkit/) - and are selected by the package boundary alone: the script runs every package `go list` finds in each, with no `-run` name filter, so a test there can never be silently skipped by its name. These modules sit outside the [`go.work`](go.work) workspace, which lists exactly the published set, so the script enters them with `GOWORK=off` and their `replace` directives resolve the SDK modules from the local tree; `./scripts/build-and-test.sh` gives the same modules a compile-only `go vet` pass, so integration code gets fast signal without Docker. Their sources are ordinary untagged Go, so editors need no build-tag configuration; running an integration test from the editor's test lens fails fast with the env guidance unless the stack is up and its variables are exported in the editor's environment.
+Before a push, run the checks and then the integration tests in one go, stopping at the first that fails:
 
-One integration test waits on the wall clock. `TestAutoRefreshAgainstStack` in `auth/integrationtest/asuser` waits about ten seconds for a server-issued access token to come within the SDK's 90-second refresh lead, which `jwt_expiry = 100` in [`integration-testing/supabase/config.toml`](integration-testing/supabase/config.toml) arranges. Keep the two numbers in step: the lifetime must stay above the lead, and every second above it is a second of every run. The test checks the lifetime before it waits and fails at once, naming the setting, when the lifetime is longer.
+```bash
+./scripts/check-all.sh
+```
+
+On a platform the native runtime does not support, run `./scripts/check-all-except-integration-tests.sh` alone and leave the integration tests to CI.
+
+A run killed before its cleanup leaves its stack running. `SUPABASE_EXPERIMENTAL_STACK=1 "$(go env GOPATH)/bin/supabase" stack list` shows it with its ID, and the same command with `stack destroy --stack ID --yes` in place of `stack list` removes it.
+
+Integration tests live in adjacent `integrationtest` modules - one beside each module with integration coverage, sharing fixtures (stack credentials, end-user signup) through the non-published [`integration-testing/testkit` module](integration-testing/testkit/) - and are selected by the package boundary alone: the script runs every package `go list` finds in each, with no `-run` name filter, so a test there can never be silently skipped by its name. These modules sit outside the [`go.work`](go.work) workspace, which lists exactly the published set, so the script enters them with `GOWORK=off` and their `replace` directives resolve the SDK modules from the local tree; `./scripts/build-and-test.sh` gives the same modules a compile-only `go vet` pass, so integration code gets fast signal without the stack. Their sources are ordinary untagged Go, so editors need no build-tag configuration; running an integration test from the editor's test lens fails fast with the env guidance unless the stack is up and its variables are exported in the editor's environment.
+
+One integration test waits on the wall clock. `TestAutoRefreshAgainstStack` in `auth/integrationtest/asuser` waits about ten seconds for a server-issued access token to come within the SDK's 90-second refresh lead, which `"jwt_expiry": 100` in [`integration-testing/supabase/config.jsonc`](integration-testing/supabase/config.jsonc) arranges. Keep the two numbers in step: the lifetime must stay above the lead, and every second above it is a second of every run. The test checks the lifetime before it waits and fails at once, naming the setting, when the lifetime is longer.
+
+The stack's schema lives in [`integration-testing/supabase/migrations/`](integration-testing/supabase/migrations/), and [`seed.sql`](integration-testing/supabase/seed.sql) holds data only. Every run starts from an empty database, so the migration files describe the schema as it stands rather than a history of changes. Change a table, policy or function by editing the statement that creates it, not by adding a migration that alters it. Add a file only for a new concern, such as another schema, and give it a number that sorts after the files it depends on. The CLI compares those numbers as text, so `10_` would run before `2_`. [`decisions.md`](decisions.md) says why the schema is not declared in `supabase/schemas/` instead.
 
 #### Two postures: `asuser` and `asproject`
 
@@ -167,13 +178,13 @@ Choose the directory by what the test holds. A test that needs only the publisha
 
 ### Example programs
 
-Runnable consumer-shaped programs live under [`examples/`](examples/), one non-published module per example with `replace` directives to the local tree - the same shape as the `integrationtest` modules, entered with `GOWORK=off` for the same reason. The fast tier compile-guards them (`go vet` via `./scripts/build-and-test.sh`) and lint covers them, while `./scripts/integration-test.sh` additionally runs each one against the local stack, so a drifted example fails the build rather than a reader. Example-only dependencies (OpenTelemetry for `tracing-otel`, `golang.org/x/sync` for `auth-session-service`) stay quarantined in the example's own module and never enter a consumer's graph.
+Runnable consumer-shaped programs live under [`examples/`](examples/), one non-published module per example with `replace` directives to the local tree - the same shape as the `integrationtest` modules, entered with `GOWORK=off` for the same reason. `./scripts/build-and-test.sh` compile-guards them (`go vet`) and lint covers them, while `./scripts/integration-test.sh` additionally runs each one against the local stack, so a drifted example fails the build rather than a reader. Example-only dependencies (OpenTelemetry for `tracing-otel`, `golang.org/x/sync` for `auth-session-service`) stay quarantined in the example's own module and never enter a consumer's graph.
 
 Each walkthrough under [`docs/`](docs/) builds one of these programs and shows its `main.go` in full. The integration script fails when the walkthrough's copy differs from the file, so a change to either is made to both.
 
 ### Telemetry header test
 
-Suites in the workspace always see the unknown-version `0.0.0` in the `X-Client-Info` header, because an in-tree build cannot resolve SDK module versions from build information. The consumer-view check covers the resolution real consumers exercise: the `telemetrytest/` module requires the SDK modules at fabricated versions, `replace`s them to the local tree and asserts the exact header every entry point sends. A second leg rebuilds the same program in GOPATH mode, where binaries carry no module records, and asserts the version-unknowable `0.0.0` fallback. It needs only the Go toolchain and runs as part of the fast tier via `./scripts/check-fast.sh`, or alone:
+Suites in the workspace always see the unknown-version `0.0.0` in the `X-Client-Info` header, because an in-tree build cannot resolve SDK module versions from build information. The consumer-view check covers the resolution real consumers exercise: the `telemetrytest/` module requires the SDK modules at fabricated versions, `replace`s them to the local tree and asserts the exact header every entry point sends. A second leg rebuilds the same program in GOPATH mode, where binaries carry no module records, and asserts the version-unknowable `0.0.0` fallback. It needs only the Go toolchain and runs as part of `./scripts/check-all-except-integration-tests.sh`, or alone:
 
 ```bash
 ./scripts/telemetry-test.sh
@@ -256,9 +267,9 @@ Everything pinned above goes stale by design - refreshing a pin is a deliberate,
 ./scripts/tools-audit.sh
 ```
 
-It covers the GitHub Actions pins, the Go tool modules (under [`tools/go`](tools/go/)), the npm tool module ([`tools/node`](tools/node/)), the SCOWL release behind the spell check's forbidden spellings, the pinned Supabase CLI and the Go consumer floor. It is read-only and report-only: an available update is information rather than a failure, so the script sits outside `check-fast.sh` and CI, and it probes live origins (GitHub tags, the Go module proxy, the npm registry, go.dev) so it needs network access.
+It covers the GitHub Actions pins, the Go tool modules (under [`tools/go`](tools/go/)), the npm tool module ([`tools/node`](tools/node/)), the SCOWL release behind the spell check's forbidden spellings, the pinned Supabase CLI and the Go consumer floor. It is read-only and report-only: an available update is information rather than a failure, so the script sits outside `check-all-except-integration-tests.sh`, `check-all.sh` and CI, and it probes live origins (GitHub tags, the Go module proxy, the npm registry, go.dev) so it needs network access.
 
-Two pins sit outside its reach and are checked by eye when touched: the versioned runner image labels in the workflows (`runs-on: ubuntu-26.04` - compare against [GitHub's available images](https://github.com/actions/runner-images?tab=readme-ov-file#available-images)) and the Postgres `major_version` in [`integration-testing/supabase/config.toml`](integration-testing/supabase/config.toml), which follows the pinned CLI's default image rather than any independent origin.
+The versioned runner image labels in the workflows sit outside its reach and are checked by eye when touched (`runs-on: ubuntu-26.04` - compare against [GitHub's available images](https://github.com/actions/runner-images?tab=readme-ov-file#available-images)).
 
 ## Degraded Dependabot "Dependency Graph" runs on GitHub
 
@@ -411,7 +422,7 @@ shasum -a 256 go1.26.6.darwin-arm64.pkg
 sudo installer -pkg go1.26.6.darwin-arm64.pkg -target /
 go version             # expect go1.26.6 darwin/arm64
 ./scripts/vulncheck.sh
-./scripts/check-fast.sh
+./scripts/check-all-except-integration-tests.sh
 ```
 
 And another example, on the same machine, but for a [Lima](https://lima-vm.io/)-provided Ubuntu VM installation (would be the same for any `arm64` Linux host or guest OS):
@@ -427,7 +438,7 @@ sudo rm -rf /usr/local/go
 sudo tar -C /usr/local -xzf go1.26.6.linux-arm64.tar.gz
 go version             # expect go1.26.6 linux/arm64
 ./scripts/vulncheck.sh
-./scripts/check-fast.sh
+./scripts/check-all-except-integration-tests.sh
 ```
 
 ### When the vulnerability scan fails on a dependency
@@ -453,13 +464,13 @@ Do not commit a `toolchain` line to `go.work` or a `go.mod` in response: under t
 
 ### Upgrading the pinned Supabase CLI
 
-Integration tests run against a version-pinned Supabase CLI release, fetched and SHA-256-verified by [`scripts/integration-test.sh`](scripts/integration-test.sh) on first use. That script is the single source of truth for the pin: `SUPABASE_CLI_VERSION` plus the four `cli_sha256` values for the platforms we support (Linux and macOS, on `amd64` and `arm64`). A bump touches only that one file and is applied by:
+Integration tests run against a version-pinned Supabase CLI release, fetched and SHA-256-verified by [`scripts/integration-test.sh`](scripts/integration-test.sh) on first use. That script is the single source of truth for the pin: `SUPABASE_CLI_VERSION` plus the three `cli_sha256` values for the platforms the CLI's native runtime supports (Linux on `amd64` and `arm64`, macOS on `arm64`). A bump touches only that one file and is applied by:
 
 ```bash
 ./scripts/upgrade-to-latest-supabase-cli.sh
 ```
 
-It discovers the latest release from the version tags on [supabase/cli](https://github.com/supabase/cli), fetches that release's published `checksums.txt` and rewrites `SUPABASE_CLI_VERSION` and the four `cli_sha256` values in lockstep, each checksum looked up by its archive name. It is idempotent: when the pin already matches the latest release it reports that and changes nothing. After a bump, review the [release notes](https://github.com/supabase/cli/releases) for anything affecting [`integration-testing/supabase/config.toml`](integration-testing/supabase/config.toml) - which follows the pinned CLI, see [Auditing tool currency](#auditing-tool-currency) - then run the integration tests to prove the new pin fetches, verifies and starts the stack:
+It discovers the latest release from the version tags on [supabase/cli](https://github.com/supabase/cli), fetches that release's published `checksums.txt` and rewrites `SUPABASE_CLI_VERSION` and the three `cli_sha256` values in lockstep, each checksum looked up by its archive name. It is idempotent: when the pin already matches the latest release it reports that and changes nothing. After a bump, review the [release notes](https://github.com/supabase/cli/releases) for anything affecting [`integration-testing/supabase/config.jsonc`](integration-testing/supabase/config.jsonc) and for changes to the stack backend's commands the script runs (`start`, `status --env` and `stack destroy`), since that backend is experimental. Then run the integration tests to prove the new pin fetches, verifies and starts the stack:
 
 ```bash
 ./scripts/integration-test.sh

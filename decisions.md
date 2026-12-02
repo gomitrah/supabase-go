@@ -156,7 +156,7 @@ This follows Supabase's org-wide policy ([Git & GitHub](https://app.notion.com/p
 Every `runs-on` names a versioned image label (currently `ubuntu-26.04`), bumped deliberately when a new image is ready.
 
 **Why**:  
-Jobs lean on the image-provided baseline (Docker for the integration stack, Node for cspell and jq), and an alias migration swaps that baseline with no repository diff.
+Jobs lean on the image-provided baseline (Node for cspell, plus jq and the glibc some of the integration stack's services use), and an alias migration swaps that baseline with no repository diff.
 A versioned label turns the OS move into a reviewable one-line bump - the digest-pinning discipline above at the coarser granularity GitHub offers for images.
 
 ## `setup-go`'s implicit cache is disabled
@@ -501,13 +501,14 @@ Distinguishing "the server answered with an error" (`*Error`) from "we never got
 ## Integration harness: pinned-binary Supabase CLI, minimal services, floor + stable matrix
 
 **What**:  
-CI's integration job and local runs share [`scripts/integration-test.sh`](scripts/integration-test.sh): a pinned, checksum-verified Supabase CLI release binary starts a disposable local stack from committed configuration (minimal `config.toml`, schema migrations, data-only `seed.sql`), then env-gated integration tests run under `-race` on the same floor + stable matrix as build-and-test.
-The tests live in `integrationtest` modules beside the code they exercise, consuming only the public API, and selection is by the package boundary alone: the script runs every package in each, with no `-run` name filter, under the key posture its `asuser` or `asproject` directory declares, while the fast tier additionally vets the modules for compile signal.
-The mechanics whose reasons concern single files - the CLI fetch route, the disposable project-directory copy, which services run - carry those reasons as comments in the script and in [`config.toml`](integration-testing/supabase/config.toml).
+CI's integration job and local runs share [`scripts/integration-test.sh`](scripts/integration-test.sh): a pinned, checksum-verified Supabase CLI release binary starts a disposable local stack from committed configuration (minimal `config.jsonc`, schema migrations, data-only `seed.sql`), then env-gated integration tests run under `-race` on the same floor + stable matrix as build-and-test.
+The tests live in `integrationtest` modules beside the code they exercise, consuming only the public API, and selection is by the package boundary alone: the script runs every package in each, with no `-run` name filter, under the key posture its `asuser` or `asproject` directory declares, while [`scripts/build-and-test.sh`](scripts/build-and-test.sh) additionally vets the modules for compile signal.
+The mechanics whose reasons concern single files - the CLI fetch route, the disposable project-directory copy, which services run - carry those reasons as comments in the script and in [`config.jsonc`](integration-testing/supabase/config.jsonc).
 
 **Why**:  
 Every unused service stays disabled because this harness's startup time and flakiness set the floor for all future CI.
-Schema lives in `migrations/` and only data in `seed.sql` because the CLI applies the seed as a single batch whose statements are prepared before earlier ones execute, so DDL cannot ride with inserts that depend on it (SQLSTATE 42P01 on a fresh stack).
+Schema lives in `migrations/` and only data in `seed.sql` because Supabase's seeding guidance keeps seed files to data.
+Declarative schema files under `supabase/schemas/` would not remove the migrations, because the CLI turns them into more migration files rather than applying them, adding a generated copy of the schema to keep in step and a diff engine between the SQL the tests depend on and the database they run against.
 A name-anchored `-run` filter (`^TestIntegration`) would spare the unit-tier re-run, but its failure mode is silence - a test named outside the anchor compiles cleanly, never runs and lets the suite pass vacuously - whereas the re-run it prevents is hermetic and costs seconds.
 The dedicated test-only package makes the consumer stance structural (every test package is external, so unexported access never exists to lose) and keeps suite selection independent of function names.
 The floor leg exists because only a live-stack run exercises the consumer floor end to end on the floor toolchain, and the legs run in parallel so wall-clock cost is unchanged.
@@ -517,7 +518,7 @@ The floor leg exists because only a live-stack run exercises the consumer floor 
 **What**:  
 The `telemetrytest/` module is a stand-in consumer, outside `go.work`: it requires the SDK modules at fabricated, self-labeled versions (`v1.999.1-fabricated` supabase, `v1.999.2-fabricated` postgrest), `replace`s them to the local working tree and its main program asserts the exact `X-Client-Info` value each entry point sends to a local HTTP server, with `TELEMETRY_TEST_MODE` naming the expectations to hold.
 [`scripts/telemetry-test.sh`](scripts/telemetry-test.sh) runs that module-mode leg and a GOPATH-mode leg (`GO111MODULE=off`), where binaries carry build information without module records, asserting the version-unknowable `0.0.0` fallback in every header.
-The probe is a plain program, not a `go test` suite, and the check runs in the fast tier and on CI's floor + stable matrix.
+The probe is a plain program, not a `go test` suite, and the check runs in [`scripts/check-all-except-integration-tests.sh`](scripts/check-all-except-integration-tests.sh) and on CI's floor + stable matrix.
 
 **Why**:  
 Every binary the in-repo suites produce has one of this repository's modules as its main module, so header resolution takes the in-tree branch and reports the unknown-version `0.0.0`: the branch every published-module consumer exercises - reading client versions from build-information dependency records - is reachable only from a main module outside the SDK's module tree.
@@ -666,7 +667,7 @@ Issued tokens travel the same path a production consumer's do.
 ## Example programs are non-published modules run by the integration tier
 
 **What**:  
-`examples/` holds standalone main-package modules outside `go.work` with replace directives to the local tree. The fast tier compiles them (vet), lint covers them and `scripts/integration-test.sh` runs each against the local stack.
+`examples/` holds standalone main-package modules outside `go.work` with replace directives to the local tree. `scripts/build-and-test.sh` compiles them (vet), lint covers them and `scripts/integration-test.sh` runs each against the local stack.
 
 **Why**:  
 `Example` test functions cannot demonstrate a consumer-shaped module graph - a dependency quarantine or a scoped import is a property of a separate `go.mod`'s requires - nor run against a live stack, and a separate non-published module keeps example-only dependencies (OpenTelemetry, for `tracing-otel`) out of every consumer's graph.

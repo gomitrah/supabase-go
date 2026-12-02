@@ -322,11 +322,10 @@ as $$
     where title = piece_title returning *;
 $$;
 
--- Per-user table for the Row Level Security integration tests, applied after
--- 0_schema.sql in lexicographic order. Policies are granted to the
--- authenticated role only and keyed on the JWT's subject, so each signed-in
--- user reads and writes their own rows alone and the anonymous role sees
--- nothing.
+-- Per-user table for the Row Level Security integration tests. Policies are
+-- granted to the authenticated role only and keyed on the JWT's subject, so
+-- each signed-in user reads and writes their own rows alone and the anonymous
+-- role sees nothing.
 create table public.practice_logs (
     id uuid primary key default gen_random_uuid(),
     user_id uuid not null references auth.users (id),

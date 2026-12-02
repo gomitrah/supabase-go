@@ -8,8 +8,9 @@
 # available update is information rather than a failure and the exit status is
 # non-zero only when the audit itself cannot complete.
 # Probes live origins (GitHub tags, the Go module proxy, the npm registry,
-# go.dev), so it needs network access and sits outside check-fast.sh and CI.
-# Requires git, curl, jq, go and npm. Run from the repository root.
+# go.dev), so it needs network access and sits outside
+# check-all-except-integration-tests.sh, check-all.sh and CI. Requires git,
+# curl, jq, go and npm. Run from the repository root.
 set -euo pipefail
 
 source "$(dirname "$0")/common.sh"
@@ -73,7 +74,7 @@ audit_go_tool_module() {
   # GOWORK=off commands here never perform such a load, so probe one. This is
   # an early advisory for the upgrade session that starts from this report -
   # the enforcing gate is scripts/check-workspace-consistency.sh, run by
-  # check-fast.sh and CI's repository-structure job.
+  # check-all-except-integration-tests.sh and CI's repository-structure job.
   if ! go -C "${module_directory}" list -m > /dev/null 2>&1; then
     module_go_line="$(GOWORK=off go -C "${module_directory}" mod edit -json | jq -r '.Go')"
     workspace_go_line="$(go -C "${module_directory}" work edit -json | jq -r '.Go')"

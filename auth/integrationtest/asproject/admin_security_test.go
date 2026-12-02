@@ -41,7 +41,7 @@ func enrollTOTPFactor(t *testing.T, projectURL, apiKey, accessToken, friendlyNam
 		t.Fatalf("reading the enroll response body: %v", err)
 	}
 	if response.StatusCode != http.StatusOK {
-		t.Fatalf("enrolling TOTP factor: HTTP %d: %s - is auth.mfa.totp enabled in config.toml?", response.StatusCode, body)
+		t.Fatalf("enrolling TOTP factor: HTTP %d: %s - is auth.mfa.totp enabled in config.jsonc?", response.StatusCode, body)
 	}
 	var factor struct {
 		ID string `json:"id"`

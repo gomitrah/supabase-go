@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Run the integration tests and example programs against a local Supabase
-# stack, exactly as CI does. Always stops the stack on exit, including on failure.
-# Requires Docker (the stack's services are containers) and curl. Run from the
+# stack, exactly as CI does. Always destroys the stack on exit, including on
+# failure. The stack runs on the Supabase CLI's native runtime, as processes on
+# this machine with no container engine. Requires a platform that runtime
+# supports (see DEVELOPMENT.md, Integration tests) and curl. Run from the
 # repository root.
 #
 # The Supabase CLI binary is fetched from its pinned GitHub release, verified
@@ -13,13 +15,14 @@
 #
 # Bump SUPABASE_CLI_VERSION and the checksums together, via
 # scripts/upgrade-to-latest-supabase-cli.sh. If the new CLI changes the
-# config.toml schema then integration-testing/supabase/config.toml may also
-# need to be updated.
+# config schema then integration-testing/supabase/config.jsonc may also need
+# to be updated.
 set -euo pipefail
 
 source "$(dirname "$0")/common.sh"
+print_start_and_finish_times
 
-SUPABASE_CLI_VERSION="3.3.0"
+SUPABASE_CLI_VERSION="3.5.0"
 
 case "$(uname -s)" in
   Linux) cli_os="linux" ;;
@@ -31,15 +34,15 @@ case "$(uname -m)" in
   x86_64 | amd64) cli_arch="amd64" ;;
   *) echo "Unsupported architecture for the Supabase CLI: $(uname -m)" >&2; exit 1 ;;
 esac
-# Arms ordered alphabetically. scripts/upgrade-to-latest-supabase-cli.sh
-# rewrites each arm's checksum in place, looked up by archive name in the
-# release's checksums.txt.
+# One arm per platform the CLI's native runtime supports, ordered
+# alphabetically. scripts/upgrade-to-latest-supabase-cli.sh rewrites each
+# arm's checksum in place, looked up by archive name in the release's
+# checksums.txt.
 case "${cli_os}_${cli_arch}" in
-  darwin_amd64) cli_sha256="7104b653207224c49092cad5ae6f9254068c2a8f56a308055b3e6eade4f71402" ;;
-  darwin_arm64) cli_sha256="81a3bcac6d5fe8381882930fc5c3f27ae0ad28f61d72fbcc47cd910fe0845365" ;;
-  linux_amd64) cli_sha256="8d12731ae522a8f263170ca719b33f163dd05f4365ae6c22b31714dfa1e92b9b" ;;
-  linux_arm64) cli_sha256="d98ecc5e323d59f0d1c744ff5ce779098230002d8ba1df5576809f52f47746ac" ;;
-  *) echo "No pinned checksum for ${cli_os}_${cli_arch}" >&2; exit 1 ;;
+  darwin_arm64) cli_sha256="cb2a3640d496c20ad376b4a7bae709c228ef22d95bd6860c9c250f0dd35ba282" ;;
+  linux_amd64) cli_sha256="bde26c74b368a8f564e931fd2094c1549405ed62e047e42238eb8e38a9fa869c" ;;
+  linux_arm64) cli_sha256="d2f9dff3c7f26f90f886df4ea5d9c3db49a9695a4df9a43c3582542c8c5187b8" ;;
+  *) echo "The Supabase CLI's native runtime does not run on ${cli_os}_${cli_arch} - see DEVELOPMENT.md, Integration tests" >&2; exit 1 ;;
 esac
 
 # Go's own bin directory is the install target: GOBIN if set, else GOPATH/bin.
@@ -69,37 +72,38 @@ fi
 echo "Integration Test..."
 
 # The CLI is pointed at a disposable copy of the committed integration-testing/
-# project directory, because it writes scratch state (supabase/.branches and
-# supabase/.temp) inside whatever project it runs. The copy keeps the
-# committed tree pristine by construction - no scratch to gitignore, and
-# read-only checkouts (such as a read-only guest mount) work. --workdir is
-# the same invocation shape as the CLI repository's own e2e harness, and an
-# absolute path keeps every invocation location-independent; in particular
-# the EXIT trap fires from whatever directory the script is in by then.
-# Stopping from a copy still finds the running stack, which the CLI
-# identifies by the project_id in config.toml, not by path.
+# project directory, because it writes state (the service version lock, its
+# lease and .gitignore entries) under supabase/ in whatever project it runs.
+# The copy keeps the committed tree pristine by construction, and read-only
+# checkouts (such as a read-only guest mount) work. The CLI identifies a stack
+# by its project directory, so each run's copy starts a stack of its own.
+# Every invocation names the copy by its absolute path, so the EXIT trap
+# destroys that stack from whatever directory the script is in by then.
 project_directory="$(mktemp -d)"
 cp -R integration-testing/. "${project_directory}/"
 
 cleanup() {
-  echo "==> stopping local stack"
-  "${SUPABASE_CLI}" --workdir "${project_directory}" stop --no-backup || true
+  echo "==> destroying local stack"
+  "${SUPABASE_CLI}" --workdir "${project_directory}" stack destroy --yes || true
   rm -rf "${project_directory}"
 }
-trap cleanup EXIT
+trap 'cleanup; print_finish_time' EXIT
 
+# --runtime native runs each service as a process on the host, where the CLI
+# would otherwise take Docker wherever it answers, so no machine needs a
+# container engine and every machine runs the stack the same way. --eager
+# starts every enabled service before start returns and turns off the idle
+# stop that would otherwise end a service after a minute without traffic.
 echo "==> starting local stack (pinned CLI $("${SUPABASE_CLI}" --version))"
-"${SUPABASE_CLI}" --workdir "${project_directory}" start
+"${SUPABASE_CLI}" --workdir "${project_directory}" start --runtime native --eager
 
-# Read the stack's URL and keys for the tests. `status -o env` prints
-# KEY="value" lines. The stack's API keys - PUBLISHABLE_KEY included - are
-# emitted only while the auth service is enabled (verified in the pinned CLI's
-# status.go), which is why integration/supabase/config.toml keeps auth on.
-# PUBLISHABLE_KEY is the successor to the deprecated ANON_KEY and is what the
-# CLI repository's own e2e tests consume. SECRET_KEY is the privileged
-# counterpart. Neither is exported here: each is handed below only to the
-# code whose posture holds it.
-eval "$("${SUPABASE_CLI}" --workdir "${project_directory}" status -o env)"
+# Read the stack's URL and keys for the tests. `status --env` prints
+# KEY='value' lines quoted for the shell, and --output-format text keeps that
+# form when the CLI detects a coding agent, which it would otherwise answer in
+# JSON. PUBLISHABLE_KEY is the successor to the deprecated ANON_KEY. SECRET_KEY
+# is the privileged counterpart. Neither is exported here: each is handed below
+# only to the code whose posture holds it.
+eval "$("${SUPABASE_CLI}" --workdir "${project_directory}" status --env --output-format text)"
 
 # The modules with an adjacent integrationtest module, the root module as '.' -
 # deliberately a curated subset of the workspace (core has none), so this is

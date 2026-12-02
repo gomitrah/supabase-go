@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Upgrade the pinned Supabase CLI to the latest release: discover the newest
 # version tag on github.com/supabase/cli, fetch that release's checksums.txt
-# and rewrite SUPABASE_CLI_VERSION plus the four per-platform cli_sha256
+# and rewrite SUPABASE_CLI_VERSION plus the three per-platform cli_sha256
 # values in the pin file in lockstep, each checksum looked up by its archive
 # name so no checksums.txt line ordering is assumed. Idempotent: when the pin
 # already matches the latest release, nothing is modified and the script says
@@ -54,7 +54,6 @@ checksum_for() {
   printf '%s\n' "${sha256}"
 }
 
-darwin_amd64_sha256="$(checksum_for darwin_amd64)"
 darwin_arm64_sha256="$(checksum_for darwin_arm64)"
 linux_amd64_sha256="$(checksum_for linux_amd64)"
 linux_arm64_sha256="$(checksum_for linux_arm64)"
@@ -62,7 +61,6 @@ linux_arm64_sha256="$(checksum_for linux_arm64)"
 # BSD and GNU sed disagree on -i, so rewrite via a temporary file.
 sed -E \
   -e "s|^SUPABASE_CLI_VERSION=\"[0-9.]+\"$|SUPABASE_CLI_VERSION=\"${latest_version}\"|" \
-  -e "s|^(  darwin_amd64\) cli_sha256=\")[0-9a-f]{64}|\1${darwin_amd64_sha256}|" \
   -e "s|^(  darwin_arm64\) cli_sha256=\")[0-9a-f]{64}|\1${darwin_arm64_sha256}|" \
   -e "s|^(  linux_amd64\) cli_sha256=\")[0-9a-f]{64}|\1${linux_amd64_sha256}|" \
   -e "s|^(  linux_arm64\) cli_sha256=\")[0-9a-f]{64}|\1${linux_arm64_sha256}|" \
@@ -80,7 +78,6 @@ verify_line() {
   fi
 }
 verify_line "SUPABASE_CLI_VERSION=\"${latest_version}\""
-verify_line "  darwin_amd64) cli_sha256=\"${darwin_amd64_sha256}\" ;;"
 verify_line "  darwin_arm64) cli_sha256=\"${darwin_arm64_sha256}\" ;;"
 verify_line "  linux_amd64) cli_sha256=\"${linux_amd64_sha256}\" ;;"
 verify_line "  linux_arm64) cli_sha256=\"${linux_arm64_sha256}\" ;;"

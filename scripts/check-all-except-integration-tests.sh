@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run every fast local check in sequence, from the repository root: build and
+# Run these checks in sequence, from the repository root: build and
 # test, telemetry header test, repository-structure check, module-path check,
 # workspace-consistency check, release-consistency check, lint, vulnerability
 # scan and spell check.
@@ -7,12 +7,15 @@
 # (./scripts/<name>.sh). CI does NOT call this aggregate - it runs each script as
 # its own job so a failure stays clearly attributable to one concern.
 #
-# This is the fast tier: everything here needs only the repository's own
-# toolchains (Go, plus Node for the spell check). Two checks run separately:
+# Everything here needs only the repository's own toolchains (Go, plus Node
+# for the spell check). Two checks run separately:
 # ./scripts/integration-test.sh starts a local stack, and
 # ./scripts/comment-check.sh probes live websites - see DEVELOPMENT.md for when
 # to run each.
 set -euo pipefail
+
+source "$(dirname "$0")/common.sh"
+print_start_and_finish_times
 
 ./scripts/build-and-test.sh
 ./scripts/telemetry-test.sh
@@ -24,4 +27,4 @@ set -euo pipefail
 ./scripts/vulncheck.sh
 ./scripts/spell-check.sh
 
-echo "All fast checks passed."
+echo "✅ All Checks Except Integration Tests Passed."

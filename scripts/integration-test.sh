@@ -20,6 +20,7 @@
 set -euo pipefail
 
 source "$(dirname "$0")/common.sh"
+print_start_and_finish_times
 
 SUPABASE_CLI_VERSION="3.5.0"
 
@@ -86,7 +87,7 @@ cleanup() {
   "${SUPABASE_CLI}" --workdir "${project_directory}" stack destroy --yes || true
   rm -rf "${project_directory}"
 }
-trap cleanup EXIT
+trap 'cleanup; print_finish_time' EXIT
 
 # --runtime native runs each service as a process on the host, where the CLI
 # would otherwise take Docker wherever it answers, so no machine needs a

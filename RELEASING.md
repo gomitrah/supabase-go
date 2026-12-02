@@ -114,7 +114,7 @@ A consumer who fetches while only some of the tags exist sees a transient resolu
 
 ### The consistency check failed part-way through preparing a release
 
-State: between the per-module commits of a multi-module release, `check-release-consistency.sh` - run directly or through `check-fast.sh` - fails with "a forgotten dep=version pin" complaints against the modules not yet prepared.
+State: between the per-module commits of a multi-module release, `check-release-consistency.sh` - run directly or through `check-all-except-integration-tests.sh` - fails with "a forgotten dep=version pin" complaints against the modules not yet prepared.
 The check joins the dots across the whole repository, and mid-sequence the dots genuinely do not join: a prepared module's changelog already declares the new version while a dependent yet to be prepared still carries the zero pseudo-version placeholder.
 At that moment a forgotten pin and a pin not yet made are indistinguishable, and stopping a half-released state from reaching `main` unnoticed is this check's whole purpose.
 

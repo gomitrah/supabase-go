@@ -290,6 +290,28 @@ note() {
   fi
 }
 
+# Print the calling script's name with the date and time of day, and again as
+# the script exits, pass or fail, with the real time it ran for. The second
+# line comes from an EXIT trap set here, so a script that sets an EXIT trap of
+# its own later calls print_finish_time from that trap.
+print_start_and_finish_times() {
+  SECONDS=0
+  echo "==> $(basename "$0") started at $(date_and_time_of_day)"
+  trap print_finish_time EXIT
+}
+
+# Print the calling script's name, the date and time of day and the real time
+# since print_start_and_finish_times ran.
+print_finish_time() {
+  echo "==> $(basename "$0") finished at $(date_and_time_of_day) after $((SECONDS / 60))m $((SECONDS % 60))s"
+}
+
+# Print the date and time of day to the second, with the time zone, such as
+# 2026-12-02 10:15:03 GMT.
+date_and_time_of_day() {
+  date '+%Y-%m-%d %H:%M:%S %Z'
+}
+
 # Strip git ls-remote decoration from stdin, printing bare tag names: the
 # object SHA and tab go, the refs/tags/ prefix goes and an annotated tag's
 # peeled ^{} suffix goes, then duplicates collapse.

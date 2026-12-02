@@ -88,8 +88,9 @@ jobs:
 
   # Validates the external URLs in the published modules' comments by probing
   # the live websites they point at, via the same script developers run on
-  # demand (it is deliberately not part of the local check-fast aggregate -
-  # see DEVELOPMENT.md). Reaching those sites is the check itself, so a
+  # demand (it is deliberately not part of the local
+  # check-all-except-integration-tests.sh and check-all.sh aggregates - see
+  # DEVELOPMENT.md). Reaching those sites is the check itself, so a
   # third-party outage can fail this job with no repository change.
   comment-check:
     runs-on: ubuntu-26.04
@@ -116,7 +117,7 @@ jobs:
 
       # The repository holds the files its readers look for, where they look,
       # and none that would shadow or contradict them. This is the same script
-      # developers run locally via check-fast.sh.
+      # developers run locally via check-all-except-integration-tests.sh.
       - name: Assert repository structure
         run: ./scripts/check-repository-structure.sh
 
@@ -126,14 +127,14 @@ jobs:
       # script holds the require graph to its layering DAG: core requires
       # nothing first-party, domains require only core and only the root
       # composes the domains. This is the same script developers run locally
-      # via check-fast.sh.
+      # via check-all-except-integration-tests.sh.
       - name: Assert published module requires resolve and respect the DAG
         run: ./scripts/check-module-paths.sh
 
       # A GOWORK=off tool bump can raise a module's go directive past its
       # sibling go.work go line, an invalid state every workspace-mode command
       # in that directory then refuses. This is the same script developers run
-      # locally via check-fast.sh.
+      # locally via check-all-except-integration-tests.sh.
       - name: Assert nested workspaces load
         run: ./scripts/check-workspace-consistency.sh
 

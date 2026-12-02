@@ -4,8 +4,9 @@
 # committed allowed list (comment-checker.yaml), an HTTP 200 HTML response
 # within two permanent-redirect hops and any URL fragment resolving to an id
 # in the document. Run by CI and locally, identically, from the repository
-# root. Probes live websites, so it is not part of check-fast.sh - see
-# DEVELOPMENT.md for when to run it.
+# root. Probes live websites, so it is not part of
+# check-all-except-integration-tests.sh or check-all.sh - see DEVELOPMENT.md
+# for when to run it.
 set -euo pipefail
 
 source "$(dirname "$0")/common.sh"

@@ -66,7 +66,7 @@ func (stampingTransport) RoundTrip(request *http.Request) (*http.Response, error
 // reach the wire, through both composed domains of one root client. This is
 // exactly what an OpenTelemetry otelhttp transport does - read the active
 // span from the request context, write the traceparent header - simulated
-// here without the dependency so the guarantee stays pinned in the fast tier.
+// here without the dependency so the guarantee stays pinned in the unit tests.
 func TestInjectedTransportReceivesCallContext(t *testing.T) {
 	received := map[string]string{}
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {

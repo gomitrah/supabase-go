@@ -502,7 +502,7 @@ Distinguishing "the server answered with an error" (`*Error`) from "we never got
 
 **What**:  
 CI's integration job and local runs share [`scripts/integration-test.sh`](scripts/integration-test.sh): a pinned, checksum-verified Supabase CLI release binary starts a disposable local stack from committed configuration (minimal `config.jsonc`, schema migrations, data-only `seed.sql`), then env-gated integration tests run under `-race` on the same floor + stable matrix as build-and-test.
-The tests live in `integrationtest` modules beside the code they exercise, consuming only the public API, and selection is by the package boundary alone: the script runs every package in each, with no `-run` name filter, under the key posture its `asuser` or `asproject` directory declares, while the fast tier additionally vets the modules for compile signal.
+The tests live in `integrationtest` modules beside the code they exercise, consuming only the public API, and selection is by the package boundary alone: the script runs every package in each, with no `-run` name filter, under the key posture its `asuser` or `asproject` directory declares, while [`scripts/build-and-test.sh`](scripts/build-and-test.sh) additionally vets the modules for compile signal.
 The mechanics whose reasons concern single files - the CLI fetch route, the disposable project-directory copy, which services run - carry those reasons as comments in the script and in [`config.jsonc`](integration-testing/supabase/config.jsonc).
 
 **Why**:  
@@ -518,7 +518,7 @@ The floor leg exists because only a live-stack run exercises the consumer floor 
 **What**:  
 The `telemetrytest/` module is a stand-in consumer, outside `go.work`: it requires the SDK modules at fabricated, self-labeled versions (`v1.999.1-fabricated` supabase, `v1.999.2-fabricated` postgrest), `replace`s them to the local working tree and its main program asserts the exact `X-Client-Info` value each entry point sends to a local HTTP server, with `TELEMETRY_TEST_MODE` naming the expectations to hold.
 [`scripts/telemetry-test.sh`](scripts/telemetry-test.sh) runs that module-mode leg and a GOPATH-mode leg (`GO111MODULE=off`), where binaries carry build information without module records, asserting the version-unknowable `0.0.0` fallback in every header.
-The probe is a plain program, not a `go test` suite, and the check runs in the fast tier and on CI's floor + stable matrix.
+The probe is a plain program, not a `go test` suite, and the check runs in [`scripts/check-all-except-integration-tests.sh`](scripts/check-all-except-integration-tests.sh) and on CI's floor + stable matrix.
 
 **Why**:  
 Every binary the in-repo suites produce has one of this repository's modules as its main module, so header resolution takes the in-tree branch and reports the unknown-version `0.0.0`: the branch every published-module consumer exercises - reading client versions from build-information dependency records - is reachable only from a main module outside the SDK's module tree.
@@ -667,7 +667,7 @@ Issued tokens travel the same path a production consumer's do.
 ## Example programs are non-published modules run by the integration tier
 
 **What**:  
-`examples/` holds standalone main-package modules outside `go.work` with replace directives to the local tree. The fast tier compiles them (vet), lint covers them and `scripts/integration-test.sh` runs each against the local stack.
+`examples/` holds standalone main-package modules outside `go.work` with replace directives to the local tree. `scripts/build-and-test.sh` compiles them (vet), lint covers them and `scripts/integration-test.sh` runs each against the local stack.
 
 **Why**:  
 `Example` test functions cannot demonstrate a consumer-shaped module graph - a dependency quarantine or a scoped import is a property of a separate `go.mod`'s requires - nor run against a live stack, and a separate non-published module keeps example-only dependencies (OpenTelemetry, for `tracing-otel`) out of every consumer's graph.

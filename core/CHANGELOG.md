@@ -15,6 +15,10 @@ Refer to [GitHub `../DEVELOPMENT.md`](https://github.com/supabase/supabase-go/bl
 A redirect whose `Location` header does not parse as a URL now comes back as the redirect response itself, without that header, and a domain client reports it as it reports any other non-2xx response.
 Before this fix the request failed with an error that quoted the header whole, so a token or other secret in it reached any log that recorded the error.
 
+`WithLogger`:  
+The debug record of a round trip that fails now names the kind of failure in its `error` attribute, as `timeout`, `canceled` or `other`.
+Before this fix the attribute held the error's own text, which can quote part of a response or of the request's URL, so a token or other secret in either reached the log.
+
 ## `v0.1.0-alpha.5` (2026-11-27)
 
 ### Fixed

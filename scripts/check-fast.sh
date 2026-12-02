@@ -9,8 +9,9 @@
 #
 # This is the fast tier: everything here needs only the repository's own
 # toolchains (Go, plus Node for the spell check). Two checks run separately:
-# ./scripts/integration-test.sh needs Docker, and ./scripts/comment-check.sh
-# probes live websites - see DEVELOPMENT.md for when to run each.
+# ./scripts/integration-test.sh starts a local stack, and
+# ./scripts/comment-check.sh probes live websites - see DEVELOPMENT.md for when
+# to run each.
 set -euo pipefail
 
 ./scripts/build-and-test.sh

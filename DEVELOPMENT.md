@@ -134,20 +134,21 @@ This ensures you fix the formatting using the exact versions of tools used by ou
 
 ### Integration tests
 
-The fast tier above needs only the repository's own toolchains (Go, plus Node for the spell check) so should be treated as the default gate before every push. The second tier exercises the SDK against a local Supabase stack (Postgres + PostgREST), has prerequisites and takes longer to run. Prerequisites:
+The fast tier above needs only the repository's own toolchains (Go, plus Node for the spell check) so should be treated as the default gate before every push. The second tier exercises the SDK against a local Supabase stack (Postgres, PostgREST and Auth). The stack runs on the Supabase CLI's [native runtime](https://supabase.com/docs/guides/local-development/docker-and-native-runtimes). Prerequisites:
 
-- **Docker**: Installed and running - the stack's services are containers.
+- **A platform the native runtime supports**: macOS 14 or later on Apple silicon, or Linux on `amd64` or `arm64` with glibc 2.35 or later (Ubuntu 22.04 or later), as a user other than root - see Supabase's [native runtime requirements](https://supabase.com/docs/guides/local-development/docker-and-native-runtimes#native-runtime-requirements).
 - **`curl`**: The script fetches the version-pinned Supabase CLI binary from its GitHub release on first run, verifies it against a committed SHA-256 and installs it into Go's own bin directory (`$(go env GOPATH)/bin`).
-- **Network and disk on first run**: The CLI download and the stack's container images are fetched once and cached.
-- **Free ports**: The stack binds the API on `14321` and Postgres on `14322`.
+- **Network and disk on first run**: The CLI download and the stack's service archives are fetched once and cached, the archives under `~/.supabase/cache/stack`.
 
 ```bash
 ./scripts/integration-test.sh
 ```
 
-The script starts the stack against a disposable copy of [`integration-testing/`](integration-testing/), running each `integrationtest` module's tests under `-race`. A plain `go test ./...` in a published module never runs these tests - each `integrationtest` directory is its own non-published module outside its parent's package pattern, and the tests are environment-gated besides - so the fast tier stays Docker-free by construction.
+The script starts the stack against a disposable copy of [`integration-testing/`](integration-testing/), running each `integrationtest` module's tests under `-race`, and destroys the stack on exit. A plain `go test ./...` in a published module never runs these tests - each `integrationtest` directory is its own non-published module outside its parent's package pattern, and the tests are environment-gated besides - so the fast tier never needs the stack by construction.
 
-Integration tests live in adjacent `integrationtest` modules - one beside each module with integration coverage, sharing fixtures (stack credentials, end-user signup) through the non-published [`integration-testing/testkit` module](integration-testing/testkit/) - and are selected by the package boundary alone: the script runs every package `go list` finds in each, with no `-run` name filter, so a test there can never be silently skipped by its name. These modules sit outside the [`go.work`](go.work) workspace, which lists exactly the published set, so the script enters them with `GOWORK=off` and their `replace` directives resolve the SDK modules from the local tree; `./scripts/build-and-test.sh` gives the same modules a compile-only `go vet` pass, so integration code gets fast signal without Docker. Their sources are ordinary untagged Go, so editors need no build-tag configuration; running an integration test from the editor's test lens fails fast with the env guidance unless the stack is up and its variables are exported in the editor's environment.
+A run killed before its cleanup leaves its stack running. `SUPABASE_EXPERIMENTAL_STACK=1 "$(go env GOPATH)/bin/supabase" stack list` shows it with its ID, and the same command with `stack destroy --stack ID --yes` in place of `stack list` removes it.
+
+Integration tests live in adjacent `integrationtest` modules - one beside each module with integration coverage, sharing fixtures (stack credentials, end-user signup) through the non-published [`integration-testing/testkit` module](integration-testing/testkit/) - and are selected by the package boundary alone: the script runs every package `go list` finds in each, with no `-run` name filter, so a test there can never be silently skipped by its name. These modules sit outside the [`go.work`](go.work) workspace, which lists exactly the published set, so the script enters them with `GOWORK=off` and their `replace` directives resolve the SDK modules from the local tree; `./scripts/build-and-test.sh` gives the same modules a compile-only `go vet` pass, so integration code gets fast signal without the stack. Their sources are ordinary untagged Go, so editors need no build-tag configuration; running an integration test from the editor's test lens fails fast with the env guidance unless the stack is up and its variables are exported in the editor's environment.
 
 One integration test waits on the wall clock. `TestAutoRefreshAgainstStack` in `auth/integrationtest/asuser` waits about ten seconds for a server-issued access token to come within the SDK's 90-second refresh lead, which `"jwt_expiry": 100` in [`integration-testing/supabase/config.jsonc`](integration-testing/supabase/config.jsonc) arranges. Keep the two numbers in step: the lifetime must stay above the lead, and every second above it is a second of every run. The test checks the lifetime before it waits and fails at once, naming the setting, when the lifetime is longer.
 
@@ -453,13 +454,13 @@ Do not commit a `toolchain` line to `go.work` or a `go.mod` in response: under t
 
 ### Upgrading the pinned Supabase CLI
 
-Integration tests run against a version-pinned Supabase CLI release, fetched and SHA-256-verified by [`scripts/integration-test.sh`](scripts/integration-test.sh) on first use. That script is the single source of truth for the pin: `SUPABASE_CLI_VERSION` plus the four `cli_sha256` values for the platforms we support (Linux and macOS, on `amd64` and `arm64`). A bump touches only that one file and is applied by:
+Integration tests run against a version-pinned Supabase CLI release, fetched and SHA-256-verified by [`scripts/integration-test.sh`](scripts/integration-test.sh) on first use. That script is the single source of truth for the pin: `SUPABASE_CLI_VERSION` plus the three `cli_sha256` values for the platforms the CLI's native runtime supports (Linux on `amd64` and `arm64`, macOS on `arm64`). A bump touches only that one file and is applied by:
 
 ```bash
 ./scripts/upgrade-to-latest-supabase-cli.sh
 ```
 
-It discovers the latest release from the version tags on [supabase/cli](https://github.com/supabase/cli), fetches that release's published `checksums.txt` and rewrites `SUPABASE_CLI_VERSION` and the four `cli_sha256` values in lockstep, each checksum looked up by its archive name. It is idempotent: when the pin already matches the latest release it reports that and changes nothing. After a bump, review the [release notes](https://github.com/supabase/cli/releases) for anything affecting [`integration-testing/supabase/config.jsonc`](integration-testing/supabase/config.jsonc), then run the integration tests to prove the new pin fetches, verifies and starts the stack:
+It discovers the latest release from the version tags on [supabase/cli](https://github.com/supabase/cli), fetches that release's published `checksums.txt` and rewrites `SUPABASE_CLI_VERSION` and the three `cli_sha256` values in lockstep, each checksum looked up by its archive name. It is idempotent: when the pin already matches the latest release it reports that and changes nothing. After a bump, review the [release notes](https://github.com/supabase/cli/releases) for anything affecting [`integration-testing/supabase/config.jsonc`](integration-testing/supabase/config.jsonc) and for changes to the stack backend's commands the script runs (`start`, `status --env` and `stack destroy`), since that backend is experimental. Then run the integration tests to prove the new pin fetches, verifies and starts the stack:
 
 ```bash
 ./scripts/integration-test.sh

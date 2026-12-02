@@ -12,7 +12,7 @@ permissions:
 jobs:
   build-and-test:
     # Versioned runner label rather than the ubuntu-latest alias: jobs here
-    # lean on the image-provided baseline (Docker, Node, jq), and an alias
+    # lean on the image-provided baseline (Node, jq, glibc), and an alias
     # migration would swap that baseline with no repository diff. Bumped
     # deliberately, like every other pin (see decisions.md).
     runs-on: ubuntu-26.04
@@ -39,7 +39,6 @@ jobs:
 
   # Integration tests run against a local Supabase stack.
   # This job's matrix mirrors build-and-test.
-  # GitHub's Ubuntu runner image ships Docker as part of the trusted image baseline.
   integration-test:
     runs-on: ubuntu-26.04
     strategy:

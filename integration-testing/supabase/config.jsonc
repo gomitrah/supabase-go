@@ -3,25 +3,15 @@
 //
 // The tests exercise Postgres + PostgREST (the api service) and the auth
 // service, whose end-user sign-in, session and administration endpoints they
-// call. Every other service is disabled.
+// call. Every other service is disabled. No port is set, so the CLI gives each
+// stack free ports of its own.
 {
   "$schema": "https://supabase.com/schemas/config/v1.json",
-  "project_id": "supabase-go-integration",
 
   "api": {
-    // Every port the stack publishes sits below 32768, where Linux's default
-    // ephemeral port range starts. Any port in that range can be handed to an
-    // outgoing connection while the stack starts, and Docker then cannot bind
-    // it. The ports also sit off the CLI defaults, so the stack can run beside
-    // another local Supabase project.
-    "port": 14321,
     // Only the schemas the tests query. The CLI default also exposes
     // graphql_public.
     "schemas": ["public", "personal"]
-  },
-
-  "db": {
-    "port": 14322
   },
 
   "auth": {
@@ -63,5 +53,11 @@
 
   "analytics": {
     "enabled": false
+  },
+
+  "experimental": {
+    // Runs start, status and stop on the CLI's stack backend and turns on its
+    // stack commands.
+    "stack": true
   }
 }

@@ -156,7 +156,7 @@ This follows Supabase's org-wide policy ([Git & GitHub](https://app.notion.com/p
 Every `runs-on` names a versioned image label (currently `ubuntu-26.04`), bumped deliberately when a new image is ready.
 
 **Why**:  
-Jobs lean on the image-provided baseline (Docker for the integration stack, Node for cspell and jq), and an alias migration swaps that baseline with no repository diff.
+Jobs lean on the image-provided baseline (Node for cspell, plus jq and the glibc some of the integration stack's services use), and an alias migration swaps that baseline with no repository diff.
 A versioned label turns the OS move into a reviewable one-line bump - the digest-pinning discipline above at the coarser granularity GitHub offers for images.
 
 ## `setup-go`'s implicit cache is disabled

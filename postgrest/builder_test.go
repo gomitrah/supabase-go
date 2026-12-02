@@ -37,21 +37,29 @@ func newTestClient(t *testing.T, server *httptest.Server) *postgrest.Client {
 }
 
 // newSingularityServer answers every request as PostgREST refuses a singular
-// request whose result held no row or more than one: HTTP 406 with code
-// PGRST116 and the given details. The server closes when the test ends.
+// request whose result held no row or more than one, with the given details.
+// The server closes when the test ends.
 func newSingularityServer(t *testing.T, details string) *httptest.Server {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-		writer.WriteHeader(http.StatusNotAcceptable)
-		respond.JSON(t, writer, map[string]any{
-			"code":    "PGRST116",
-			"message": "JSON object requested, multiple (or no) rows returned",
-			"details": details,
-			"hint":    nil,
-		})
+		refuseSingular(t, writer, details)
 	}))
 	t.Cleanup(server.Close)
 	return server
+}
+
+// refuseSingular writes PostgREST's refusal of a singular request whose
+// result held no row or more than one: HTTP 406 with code PGRST116 and the
+// given details.
+func refuseSingular(t *testing.T, writer http.ResponseWriter, details string) {
+	t.Helper()
+	writer.WriteHeader(http.StatusNotAcceptable)
+	respond.JSON(t, writer, map[string]any{
+		"code":    "PGRST116",
+		"message": "JSON object requested, multiple (or no) rows returned",
+		"details": details,
+		"hint":    nil,
+	})
 }
 
 // TestCollectDecodesRows pins the read happy path end to end: rows decode
@@ -1233,5 +1241,61 @@ func TestCollectSingleMaybeWriteOtherNotAcceptableUnchanged(t *testing.T) {
 	}
 	if found || response != (postgrest.Response{}) {
 		t.Errorf("CollectSingleMaybe = (%v, %+v), want zero values", found, response)
+	}
+}
+
+// TestCollectSingleMaybeWriteToATableNamedRPC pins that a write through
+// CollectSingleMaybe to a table named rpc, the path segment PostgREST mounts
+// its functions under, is a write like any other: it reaches the wire in the
+// singular format, so the server counts the rows it affects. The handler
+// refuses it as PostgREST refuses a write that affects two rows, and the call
+// fails with the server's *Error wrapping ErrTooManyRows, with zero values
+// throughout.
+func TestCollectSingleMaybeWriteToATableNamedRPC(t *testing.T) {
+	rows := []instrument{{ID: 1, Name: "viola"}, {ID: 2, Name: "viola"}}
+	table := postgrest.From[instrument]("rpc")
+	testCases := []struct {
+		name       string
+		write      postgrest.Query[instrument]
+		wantMethod string
+	}{
+		{"insert", table.Insert(rows...), http.MethodPost},
+		{"update", table.In("id", 1, 2).Update(map[string]any{"name": "viola"}), http.MethodPatch},
+		{"delete", table.In("id", 1, 2).Delete(), http.MethodDelete},
+	}
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			var observed *http.Request
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+				observed = request.Clone(request.Context())
+				refuseSingular(t, writer, "The result contains 2 rows")
+			}))
+			defer server.Close()
+
+			row, found, response, err := postgrest.CollectSingleMaybe(
+				t.Context(),
+				newTestClient(t, server),
+				testCase.write,
+			)
+
+			if _, isServerError := errors.AsType[*postgrest.Error](err); !isServerError {
+				t.Fatalf("want *postgrest.Error, got %T: %v", err, err)
+			}
+			if !errors.Is(err, postgrest.ErrTooManyRows) {
+				t.Errorf("err = %v, want it to wrap ErrTooManyRows", err)
+			}
+			if found || row != (instrument{}) || response != (postgrest.Response{}) {
+				t.Errorf("CollectSingleMaybe = (%+v, %v, %+v), want zero values", row, found, response)
+			}
+			if observed.Method != testCase.wantMethod {
+				t.Errorf("Method = %s, want %s", observed.Method, testCase.wantMethod)
+			}
+			if got, want := observed.URL.Path, "/rest/v1/rpc"; got != want {
+				t.Errorf("path = %q, want %q", got, want)
+			}
+			if got, want := observed.Header.Get("Accept"), "application/vnd.pgrst.object+json"; got != want {
+				t.Errorf("Accept = %q, want %q", got, want)
+			}
+		})
 	}
 }

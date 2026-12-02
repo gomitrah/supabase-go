@@ -261,6 +261,19 @@ create policy "anonymous full access to products" on public.products
     for all to anon using (true) with check (true);
 grant select, insert, update, delete on table public.products to anon;
 
+-- A writable table named rpc, the path segment PostgREST mounts its functions
+-- under: a request to /rpc addresses this table, while one to /rpc/<function>
+-- calls a function. anon holds every verb, exercising the same publishable-key
+-- path a consumer uses.
+create table public.rpc (
+    id integer not null primary key,
+    name text not null
+);
+alter table public.rpc enable row level security;
+create policy "anonymous full access to rpc" on public.rpc
+    for all to anon using (true) with check (true);
+grant select, insert, update, delete on table public.rpc to anon;
+
 -- Functions for the RPC integration tests, one per result shape and transport.
 -- All default to SECURITY INVOKER and public EXECUTE, so a call runs with the
 -- caller's rights and the anon table policies above keep applying. The

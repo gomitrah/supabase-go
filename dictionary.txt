@@ -103,6 +103,7 @@ stdouttrace
 stylecheck
 subtest
 supabase
+Swarmia
 synctest
 telemetrytest
 testkit

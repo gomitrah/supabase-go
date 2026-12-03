@@ -22,6 +22,8 @@ jobs:
     # Versioned runner label rather than the ubuntu-latest alias, as in
     # ci.yml: bumped deliberately, like every other pin (see decisions.md).
     runs-on: ubuntu-26.04
+    outputs:
+      tags: ${{ steps.tags.outputs.tags }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -36,3 +38,24 @@ jobs:
       # landing commit itself before anything irreversible happens.
       - run: ./scripts/check-release-consistency.sh
       - run: ./scripts/push-release-tags.sh
+
+      # The script creates each new tag locally at HEAD before pushing it, and
+      # the checkout fetched no tags, so these are exactly the tags this run
+      # pushed. A re-run that finds every tag already pushed lists none.
+      - id: tags
+        run: |
+          tags="$(git tag --points-at HEAD)"
+          echo "tags=${tags//$'\n'/ }" >> "$GITHUB_OUTPUT"
+
+  # Swarmia counts a successful run of this job as a production deployment.
+  # It runs only when this run pushed at least one release tag.
+  published:
+    needs: release-tags
+    if: needs.release-tags.outputs.tags != ''
+    runs-on: ubuntu-26.04
+    permissions: {}
+    environment: production
+    steps:
+      - env:
+          TAGS: ${{ needs.release-tags.outputs.tags }}
+        run: echo "Tagged $TAGS"

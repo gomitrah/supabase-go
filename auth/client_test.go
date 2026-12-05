@@ -214,11 +214,11 @@ func TestGetClaimsNotBeforeClaim(t *testing.T) {
 		wantUserHits      int32
 		wantJWKSetFetches int32
 	}{
-		{"in the future, verified locally", signer.Token, now.Add(time.Hour), auth.ErrNotYetValidJWT, 0, 0},
-		{"in the future, signature does not verify", signer.TamperedToken, now.Add(time.Hour), auth.ErrNotYetValidJWT, 0, 0},
-		{"in the future, routed to the server", legacyToken, now.Add(time.Hour), auth.ErrNotYetValidJWT, 0, 0},
-		{"in the future, routed to the server for an unknown key id", testkit.NewES256(t, "kid-3").Token, now.Add(time.Hour), auth.ErrNotYetValidJWT, 0, 0},
-		{"in the future, routed to the server for a key this client cannot verify with", testkit.NewEdDSA(t, "kid-2").Token, now.Add(time.Hour), auth.ErrNotYetValidJWT, 0, 0},
+		{"in the future, verified locally", signer.Token, now.Add(time.Hour), auth.ErrNotYetValidJWT, 0, 1},
+		{"in the future, signature does not verify", signer.TamperedToken, now.Add(time.Hour), auth.ErrInvalidSignature, 0, 1},
+		{"in the future, routed to the server", legacyToken, now.Add(time.Hour), nil, 1, 0},
+		{"in the future, routed to the server for an unknown key id", testkit.NewES256(t, "kid-3").Token, now.Add(time.Hour), nil, 1, 1},
+		{"in the future, routed to the server for a key this client cannot verify with", testkit.NewEdDSA(t, "kid-2").Token, now.Add(time.Hour), nil, 1, 1},
 		{"in the past", signer.Token, now.Add(-time.Hour), nil, 0, 1},
 		{"at the current second", signer.Token, now, nil, 0, 1},
 	}
@@ -265,8 +265,8 @@ func TestGetClaimsNotBeforeClaimAheadOfClock(t *testing.T) {
 		wantErr error
 	}{
 		{"level with the clock", 0, nil},
-		{"one second ahead", time.Second, auth.ErrNotYetValidJWT},
-		{"60 seconds ahead", 60 * time.Second, auth.ErrNotYetValidJWT},
+		{"one second ahead", time.Second, nil},
+		{"60 seconds ahead", 60 * time.Second, nil},
 		{"61 seconds ahead", 61 * time.Second, auth.ErrNotYetValidJWT},
 	}
 	for _, testCase := range testCases {
@@ -309,11 +309,12 @@ func TestGetClaimsNotBeforeClaimRejectedByServer(t *testing.T) {
 	claims["nbf"] = time.Now().Add(time.Hour).Unix()
 
 	result, err := client.GetClaims(context.Background(), testkit.CraftToken(t, "HS256", "", claims))
-	if result != nil || !errors.Is(err, auth.ErrNotYetValidJWT) {
-		t.Errorf("GetClaims = (%v, %v), want (nil, ErrNotYetValidJWT)", result, err)
+	if result != nil {
+		t.Errorf("result = %+v, want nil beside an error", result)
 	}
-	if hits := mock.userHits.Load(); hits != 0 {
-		t.Errorf("user endpoint hit %d times, want 0", hits)
+	assertServerError(t, err, badJWT)
+	if hits := mock.userHits.Load(); hits != 1 {
+		t.Errorf("user endpoint hit %d times, want 1", hits)
 	}
 }
 

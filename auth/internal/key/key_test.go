@@ -42,7 +42,7 @@ func TestSupported(t *testing.T) {
 			t.Errorf("Supported(%q) = false, want true", alg)
 		}
 	}
-	for _, alg := range []string{"HS256", "HS512", "none", ""} {
+	for _, alg := range []string{"HS256", "HS512", "none", "", "ES384", "ES512"} {
 		if key.Supported(alg) {
 			t.Errorf("Supported(%q) = true, want false", alg)
 		}

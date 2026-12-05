@@ -152,6 +152,29 @@ func TestGetClaimsAlgorithmBinding(t *testing.T) {
 	}
 }
 
+// TestGetClaimsVerifiesBesideUnusableKey pins that a published key this
+// client cannot verify with leaves the set's other keys in use: a token one
+// of them signed is verified locally.
+func TestGetClaimsVerifiesBesideUnusableKey(t *testing.T) {
+	signer := testkit.NewES256(t, "kid-1")
+	mock := newMockAuthServer(t, signer)
+	// A key of the kty RFC 9964 registers for ML-DSA, published ahead of the
+	// signer's key. That kty binds no algorithm here.
+	unusableKey := map[string]any{"kty": "AKP", "kid": "kid-2", "alg": "ML-DSA-65"}
+	mock.keys = append([]map[string]any{unusableKey}, mock.keys...)
+	client := mock.client(t)
+
+	if _, err := client.GetClaims(context.Background(), signer.Token(t, testkit.DefaultClaims())); err != nil {
+		t.Fatalf("GetClaims: %v", err)
+	}
+	if hits := mock.userHits.Load(); hits != 0 {
+		t.Errorf("user endpoint hit %d times, want 0 for local verification", hits)
+	}
+	if fetches := mock.jwkSetFetches.Load(); fetches != 1 {
+		t.Errorf("JWK Set fetched %d times, want 1", fetches)
+	}
+}
+
 func TestGetClaimsRejectsExpired(t *testing.T) {
 	signer := testkit.NewES256(t, "kid-1")
 	mock := newMockAuthServer(t, signer)

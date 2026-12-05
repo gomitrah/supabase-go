@@ -114,11 +114,12 @@ func TestGetClaimsAlgorithmBinding(t *testing.T) {
 		{"Ed448 key", testkit.NewEdDSA(t, "kid-1"), map[string]any{"crv": "Ed448", "x": ed448PublicKey}, nil, 1, 1},
 		{"key whose alg names another curve than its crv", testkit.NewEdDSA(t, "kid-1"), map[string]any{"alg": "Ed448"}, nil, 1, 1},
 		{"key whose material does not import", testkit.NewES256(t, "kid-1"), map[string]any{"x": "%"}, nil, 1, 1},
-		{"P-384 key", testkit.NewES384(t, "kid-1"), nil, nil, 1, 0},
-		{"P-521 key", testkit.NewES512(t, "kid-1"), nil, nil, 1, 0},
-		{"P-384 key that did not sign the token", testkit.NewES384(t, "kid-1"), map[string]any{"x": otherP384Key["x"], "y": otherP384Key["y"]}, nil, 1, 0},
-		{"P-521 key that did not sign the token", testkit.NewES512(t, "kid-1"), map[string]any{"x": otherP521Key["x"], "y": otherP521Key["y"]}, nil, 1, 0},
-		{"header naming ES256 for a P-384 key", testkit.NewES384(t, "kid-1").ProposingAlgorithm("ES256"), nil, nil, 1, 1},
+		{"P-384 key", testkit.NewES384(t, "kid-1"), nil, nil, 0, 1},
+		{"P-521 key", testkit.NewES512(t, "kid-1"), nil, nil, 0, 1},
+		{"P-384 key that did not sign the token", testkit.NewES384(t, "kid-1"), map[string]any{"x": otherP384Key["x"], "y": otherP384Key["y"]}, auth.ErrInvalidSignature, 0, 1},
+		{"P-521 key that did not sign the token", testkit.NewES512(t, "kid-1"), map[string]any{"x": otherP521Key["x"], "y": otherP521Key["y"]}, auth.ErrInvalidSignature, 0, 1},
+		{"header naming ES256 for a P-384 key", testkit.NewES384(t, "kid-1").ProposingAlgorithm("ES256"), nil, auth.ErrInvalidSignature, 0, 1},
+		{"P-384 key whose alg is ES256", testkit.NewES384(t, "kid-1"), map[string]any{"alg": "ES256"}, nil, 1, 1},
 
 		// ML-DSA-65 (RFC 9964) is a registered algorithm this client does not
 		// know. A token naming one is the Auth server's to verify, never an

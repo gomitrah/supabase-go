@@ -303,6 +303,29 @@ as $$ select sum((element->>'value')::integer)::integer from json_array_elements
 create function public.echo_text_array(elements text[])
 returns text[] language sql immutable as 'select elements;';
 
+-- Text parameter: echo_text answers its text argument unchanged, a null
+-- included, so a test compares what the function received with what it was
+-- sent. Immutable, so it also runs read-only under GET.
+create function public.echo_text(phrase text)
+returns text language sql immutable as 'select phrase;';
+
+-- Named jsonb parameter: sum_numbers sums the numbers of the JSON array it is
+-- given. Immutable, so it also runs read-only under GET.
+create function public.sum_numbers(numbers jsonb)
+returns integer language sql immutable
+as $$ select sum(element::integer)::integer from jsonb_array_elements_text(numbers) as t(element); $$;
+
+-- A parameter named limit, a name PostgREST reads as an option of a GET
+-- request: echo_limit answers its argument unchanged.
+create function public.echo_limit("limit" integer)
+returns integer language sql immutable as 'select $1;';
+
+-- A parameter with a dot in its name, which PostgREST reads in a GET request
+-- as the path of an embedded resource: echo_dotted answers its argument
+-- unchanged.
+create function public.echo_dotted("piece.title" text)
+returns text language sql immutable as 'select $1;';
+
 -- Table-valued result: repertoire_easier_than returns a set of repertoire rows,
 -- decoded like a table read. Stable, so it also runs read-only under GET.
 create function public.repertoire_easier_than(max_difficulty integer)

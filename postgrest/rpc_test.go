@@ -11,6 +11,8 @@ import (
 	"github.com/supabase/supabase-go/postgrest"
 )
 
+// cSpell:ignore ilike imatch phfts plfts wfts
+
 // TestRPCRowsSendsPost pins the rows-shape wire form from both execution sides:
 // through Execute a POST to rpc/<function> carries the arguments as one JSON
 // object under the JSON media type with no Prefer header, and through Collect
@@ -147,6 +149,105 @@ func TestRPCReadOnlyArrayArgumentElements(t *testing.T) {
 				t.Errorf("values = %s, want %s", got, testCase.want)
 			}
 		})
+	}
+}
+
+// TestRPCReadOnlyRequestByArgument pins the request a read-only call sends for
+// each kind of argument: its method, its query string and its body. The call
+// is a GET whatever its arguments hold, so every argument travels in the query
+// string, those that cannot reach the function from there included.
+func TestRPCReadOnlyRequestByArgument(t *testing.T) {
+	type requestCase struct {
+		name      string
+		arguments map[string]any
+		method    string
+		query     string
+		body      string
+	}
+	testCases := []requestCase{
+		{"a string", map[string]any{"name": "cello"}, http.MethodGet, "name=cello", ""},
+		{"the empty string", map[string]any{"name": ""}, http.MethodGet, "name=", ""},
+		{"a whole number", map[string]any{"count": 2}, http.MethodGet, "count=2", ""},
+		{"a fraction", map[string]any{"ratio": 1.5}, http.MethodGet, "ratio=1.5", ""},
+		{"a boolean", map[string]any{"flag": true}, http.MethodGet, "flag=true", ""},
+		{"two arguments", map[string]any{"b": 2, "a": 1}, http.MethodGet, "a=1&b=2", ""},
+		{"a name that starts with an option's name", map[string]any{"order_by": "title"}, http.MethodGet, "order_by=title", ""},
+		{"a dot with no operator before it", map[string]any{"name": "nothing.new"}, http.MethodGet, "name=nothing.new", ""},
+		{"an operator with letters before its dot", map[string]any{"name": "equal.to"}, http.MethodGet, "name=equal.to", ""},
+		{"an operator in capitals", map[string]any{"name": "EQ.5"}, http.MethodGet, "name=EQ.5", ""},
+		{"an operator after the start", map[string]any{"name": "a.eq.5"}, http.MethodGet, "name=a.eq.5", ""},
+		{"a modifier left open", map[string]any{"name": "wfts(english"}, http.MethodGet, "name=wfts(english", ""},
+		{"a modifier with no dot after it", map[string]any{"name": "fts(x)y"}, http.MethodGet, "name=fts(x)y", ""},
+		{"a null", map[string]any{"name": nil}, http.MethodGet, "name=null", ""},
+		{"an array", map[string]any{"ids": []int{1, 2}}, http.MethodGet, "ids=%7B1,2%7D", ""},
+		{"an empty array", map[string]any{"ids": []int{}}, http.MethodGet, "ids=%7B%7D", ""},
+		{"an object", map[string]any{"options": map[string]int{"depth": 1}}, http.MethodGet, "options=%7B%22depth%22:1%7D", ""},
+		{"a dot in a name", map[string]any{"piece.title": "x"}, http.MethodGet, "piece.title=x", ""},
+		{"a string starting not.", map[string]any{"name": "not.available"}, http.MethodGet, "name=not.available", ""},
+		{"an operator, a modifier and a dot", map[string]any{"name": "fts(english).cat"}, http.MethodGet, "name=fts(english).cat", ""},
+		{"a null beside a number", map[string]any{"count": 2, "name": nil}, http.MethodGet, "count=2&name=null", ""},
+	}
+	for _, option := range []string{"select", "columns", "on_conflict", "order", "limit", "offset", "and", "or"} {
+		testCases = append(testCases, requestCase{"an argument named " + option, map[string]any{option: "x"}, http.MethodGet, option + "=x", ""})
+	}
+	for _, operator := range []string{
+		"eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "match", "imatch",
+		"cs", "cd", "ov", "sl", "sr", "nxl", "nxr", "adj", "in", "is", "isdistinct",
+		"fts", "plfts", "phfts", "wfts",
+	} {
+		testCases = append(testCases, requestCase{"a string starting " + operator + ".", map[string]any{"name": operator + ".x"}, http.MethodGet, "name=" + operator + ".x", ""})
+	}
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			server, record := captureServer(t, http.StatusOK, "[]")
+
+			_, _, err := postgrest.Collect(
+				t.Context(),
+				newTestClient(t, server),
+				postgrest.RPC[map[string]any]("f").Arguments(testCase.arguments).Rows().ReadOnly(),
+			)
+			if err != nil {
+				t.Fatalf("Collect: %v", err)
+			}
+			if got := record.request.Method; got != testCase.method {
+				t.Errorf("method = %q, want %q", got, testCase.method)
+			}
+			if got := record.request.URL.RawQuery; got != testCase.query {
+				t.Errorf("query = %q, want %q", got, testCase.query)
+			}
+			if got := string(record.body); got != testCase.body {
+				t.Errorf("body = %s, want %s", got, testCase.body)
+			}
+		})
+	}
+}
+
+// TestRPCReadOnlyNullArgumentHeaders pins the headers of a read-only call that
+// holds a null argument, sent through Collect by a client with a schema set.
+// The call is a GET, so it names the schema on Accept-Profile and carries
+// neither a JSON media type nor a Prefer header.
+func TestRPCReadOnlyNullArgumentHeaders(t *testing.T) {
+	server, record := captureServer(t, http.StatusOK, "[]")
+
+	_, _, err := postgrest.Collect(
+		t.Context(),
+		newTestClient(t, server).WithSchema("personal"),
+		postgrest.RPC[map[string]any]("f").Arguments(map[string]any{"name": nil}).Rows().ReadOnly(),
+	)
+	if err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+	if got, want := record.request.Header.Get("Accept-Profile"), "personal"; got != want {
+		t.Errorf("Accept-Profile = %q, want %q", got, want)
+	}
+	if got := record.request.Header.Get("Content-Profile"); got != "" {
+		t.Errorf("Content-Profile = %q, want none", got)
+	}
+	if got := record.request.Header.Get("Content-Type"); got != "" {
+		t.Errorf("Content-Type = %q, want none", got)
+	}
+	if got := record.request.Header.Values("Prefer"); len(got) != 0 {
+		t.Errorf("Prefer = %q, want none", got)
 	}
 }
 

@@ -1,6 +1,7 @@
 package asuser
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -175,6 +176,106 @@ func TestRPCArrayArgumentElements(t *testing.T) {
 	}
 }
 
+// TestRPCReadOnlyArguments proves what a read-only call does with each kind of
+// argument that cannot reach a function as a query parameter. The call is a
+// GET whatever its arguments hold. A null reaches echo_text as the word null,
+// and every other call fails: PostgREST reads the value as a filter, the name
+// as an option of the request or as the path of an embedded resource, or the
+// array's literal as malformed JSON.
+func TestRPCReadOnlyArguments(t *testing.T) {
+	testCases := []struct {
+		name       string
+		function   string
+		arguments  map[string]any
+		want       string
+		wantCode   string
+		wantStatus int
+	}{
+		{
+			name:      "a null",
+			function:  "echo_text",
+			arguments: map[string]any{"phrase": nil},
+			want:      `"null"`,
+		},
+		{
+			name:       "a string that is a filter",
+			function:   "echo_text",
+			arguments:  map[string]any{"phrase": "eq.cello"},
+			wantCode:   "PGRST202",
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name:       "a string starting with an operator and a dot",
+			function:   "echo_text",
+			arguments:  map[string]any{"phrase": "in.the.park"},
+			wantCode:   "PGRST100",
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "a string starting with not and a dot",
+			function:   "echo_text",
+			arguments:  map[string]any{"phrase": "not.available"},
+			wantCode:   "PGRST100",
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "an argument named for an option of the request",
+			function:   "echo_limit",
+			arguments:  map[string]any{"limit": 3},
+			wantCode:   "PGRST202",
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name:       "an argument with a dot in its name",
+			function:   "echo_dotted",
+			arguments:  map[string]any{"piece.title": "Nocturne"},
+			wantCode:   "PGRST202",
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name:       "an array for a jsonb parameter",
+			function:   "sum_numbers",
+			arguments:  map[string]any{"numbers": []int{3, 4}},
+			wantCode:   "22P02",
+			wantStatus: http.StatusBadRequest,
+		},
+	}
+
+	client := newIntegrationClient(t)
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			answer, response, err := postgrest.CollectRaw(
+				t.Context(),
+				client,
+				postgrest.RPC[json.RawMessage](testCase.function).Arguments(testCase.arguments).Value().ReadOnly(),
+			)
+			if testCase.wantCode != "" {
+				var typedError *postgrest.Error
+				if !errors.As(err, &typedError) {
+					t.Fatalf("want *postgrest.Error, got %T: %v", err, err)
+				}
+				if typedError.Code != testCase.wantCode {
+					t.Errorf("Code = %q, want %q", typedError.Code, testCase.wantCode)
+				}
+				if typedError.HTTPStatus != testCase.wantStatus {
+					t.Errorf("HTTPStatus = %d, want %d", typedError.HTTPStatus, testCase.wantStatus)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("CollectRaw: %v", err)
+			}
+			if response.HTTPStatus != http.StatusOK {
+				t.Errorf("HTTPStatus = %d, want 200", response.HTTPStatus)
+			}
+			if got := string(answer); got != testCase.want {
+				t.Errorf("answer = %s, want %s", got, testCase.want)
+			}
+		})
+	}
+}
+
 // TestCollectSingleMaybeFunctionArrayValue proves what a slice Row receives
 // from a function's single array value against real PostgREST, which counts
 // that value as one row: echo_text_array answers its text[] argument.
@@ -337,6 +438,53 @@ func TestRPCWriteRejectedUnderReadOnly(t *testing.T) {
 	}
 	if typedError.HTTPStatus != http.StatusMethodNotAllowed {
 		t.Errorf("HTTPStatus = %d, want 405", typedError.HTTPStatus)
+	}
+}
+
+// TestRPCReadOnlyVolatileFunctionWithFilterLikeArgument proves what a volatile
+// function does under a read-only call whose argument starts with not and a
+// dot. The call is a GET, and PostgREST reads the argument as a malformed
+// filter, refusing the request with PGRST100 at HTTP 400. raise_difficulty
+// never runs, so this test's row keeps its difficulty.
+func TestRPCReadOnlyVolatileFunctionWithFilterLikeArgument(t *testing.T) {
+	client := newIntegrationClient(t)
+	title := "not.yet.rehearsed"
+
+	_, err := postgrest.Execute(
+		t.Context(),
+		client,
+		postgrest.From[repertoirePiece]("repertoire").Insert(repertoirePiece{Title: title, Composer: "Bridge", Difficulty: 3}),
+	)
+	if err != nil {
+		t.Fatalf("seed Execute: %v", err)
+	}
+
+	_, _, err = postgrest.Collect(
+		t.Context(),
+		client,
+		postgrest.RPC[repertoirePiece]("raise_difficulty").Arguments(map[string]any{"piece_title": title}).Rows().ReadOnly(),
+	)
+	var typedError *postgrest.Error
+	if !errors.As(err, &typedError) {
+		t.Fatalf("want *postgrest.Error, got %T: %v", err, err)
+	}
+	if typedError.Code != "PGRST100" {
+		t.Errorf("Code = %q, want PGRST100 (the argument read as a malformed filter)", typedError.Code)
+	}
+	if typedError.HTTPStatus != http.StatusBadRequest {
+		t.Errorf("HTTPStatus = %d, want 400", typedError.HTTPStatus)
+	}
+
+	readBack, _, err := postgrest.CollectSingle(
+		t.Context(),
+		client,
+		postgrest.From[repertoirePiece]("repertoire").Eq("title", title),
+	)
+	if err != nil {
+		t.Fatalf("read-back CollectSingle: %v", err)
+	}
+	if readBack.Difficulty != 3 {
+		t.Errorf("persisted difficulty = %d, want 3 (the function never ran)", readBack.Difficulty)
 	}
 }
 

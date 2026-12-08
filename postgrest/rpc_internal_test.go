@@ -94,3 +94,27 @@ func TestRPCReadOnlyModesAreRetried(t *testing.T) {
 		})
 	}
 }
+
+// TestRPCReadOnlyNullArgumentRetries pins how many requests a read-only call
+// holding a null argument sends to a server that answers every request with
+// HTTP 503, with retries enabled by [WithRetry]. The call is a GET, which
+// [Client] retries on a 503. So it is sent once and then re-sent
+// [exchange.MaximumRetries] times before it fails.
+func TestRPCReadOnlyNullArgumentRetries(t *testing.T) {
+	stubRetrySleep(t)
+	server, retryCounts := scriptedServer(t, scriptedResponse{status: http.StatusServiceUnavailable})
+	client := newRetryTestClient(t, server.URL)
+
+	_, _, err := CollectRaw(
+		t.Context(),
+		client,
+		RPC[int]("f").Arguments(map[string]any{"name": nil}).Value().ReadOnly(),
+		WithRetry(true),
+	)
+	if err == nil {
+		t.Fatal("call succeeded, want an error")
+	}
+	if got := len(*retryCounts); got != 1+exchange.MaximumRetries {
+		t.Errorf("requests = %d, want %d (the call is a GET, which retries)", got, 1+exchange.MaximumRetries)
+	}
+}

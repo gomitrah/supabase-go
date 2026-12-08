@@ -295,9 +295,6 @@ features:
       - auth/customprovider.WithOIDCOnly
   auth.admin.list_users:
     status: implemented
-    note: |
-      Explicit page-at-a-time pagination parsed from the server's
-      X-Total-Count and Link headers. No lazy iterator over all users.
     symbols:
       - auth.Admin.ListUsers
     supporting_symbols:
@@ -370,17 +367,10 @@ features:
       - auth.UpdateUserResult.User
   auth.session.auto_refresh:
     status: implemented
-    note: |
-      No start, stop or enable control: the loop is auth.Session.AutoRefresh,
-      which blocks on the caller's goroutine until its context is canceled,
-      so the SDK owns no goroutine to leak.
     symbols:
       - auth.Session.AutoRefresh
   auth.session.get_claims:
     status: implemented
-    note: |
-      The token is an explicit parameter on auth.Client.GetClaims, since the
-      primary use case is verifying tokens that arrive on inbound requests.
     symbols:
       - auth.Client.GetClaims
     supporting_symbols:
@@ -411,9 +401,6 @@ features:
       - auth.JWTHeader.Type
   auth.session.get_session:
     status: implemented
-    note: |
-      The session is a per-user value, auth.Session, rather than state held
-      by the client.
     symbols:
       - auth.Session.AccessToken
       - auth.Session.RefreshToken
@@ -422,10 +409,6 @@ features:
       - auth.Session
   auth.session.get_user:
     status: implemented
-    note: |
-      The token is an explicit parameter, as for auth.session.get_claims. A
-      session holds the profile the server last served as auth.Session.User,
-      and a server-verified read passes auth.Session.AccessToken's result here.
     symbols:
       - auth.Client.GetUser
     supporting_symbols:
@@ -470,13 +453,6 @@ features:
       - auth.User.UserMetadata
   auth.session.refresh_session:
     status: implemented
-    note: |
-      A supplied refresh is auth.Client.SessionFromTokens with an expired
-      access token, and yields a session of its own rather than replacing
-      one, the client holding no session. The stored-session check after
-      the answer is an in-process guard, since no two sessions share a
-      store: a sign-out is the only change an answer can meet, and the
-      discarded answer reports ErrSignedOut.
     symbols:
       - auth.RefreshResult
       - auth.Session.Refresh
@@ -499,24 +475,19 @@ features:
       - auth/signout.WithLocalScope
       - auth/signout.WithOthersScope
   auth.session.sign_out_reason:
-    status: implemented
+    status: partially_implemented
     note: |
-      The spec's third reason, a stored session that cannot be recovered, is
-      a returned error from auth.Client.SessionFromStore rather than an
-      event, because no session exists to emit on.
+      No sign-out event for a stored session that cannot be recovered, so no
+      session-missing reason.
     symbols:
       - auth.SessionEvent.SignOutReason
       - auth.SignOutReason
       - auth.SignOutReasonSessionExpired
       - auth.SignOutReasonUserInitiated
   auth.session.subscribe_auth_events:
-    status: implemented
+    status: partially_implemented
     note: |
-      Listeners are added per auth.Session rather than per client, and no
-      event carries the session: a listener reads the state an event
-      describes from the Session it holds. There is no SIGNED_IN event,
-      since the sign-in call returns the session it created before a
-      listener can be added to it.
+      No sign-in event.
     symbols:
       - auth.Session.AddEventListener
       - auth.SessionEvent
@@ -614,13 +585,6 @@ features:
       - auth/otp.TypeSMS
   client.observability.diagnostic_logging:
     status: implemented
-    note: |
-      One logger for the whole SDK, injected at construction and flowing to
-      every domain client through the shared transport, which writes one
-      debug log emission per request round trip, and to the Auth client,
-      which logs a session listener's recovered panic at error level.
-      Silent by default via a discard logger, and credentials, bodies,
-      query strings and header values are never logged.
     symbols:
       - core/configuration.Configuration.Logger
       - core/configuration.WithLogger
@@ -647,11 +611,6 @@ features:
       - core/configuration.WithHeader
   client.session_management.custom_storage:
     status: implemented
-    note: |
-      The store is chosen per session, after sign-in, not per client,
-      because a Go process may hold a session per user. It is keyless: a
-      program that keeps many sessions in one backing store scopes each store
-      value to its session.
     symbols:
       - auth.Client.SessionFromStore
       - auth.Session.Persist
@@ -663,10 +622,6 @@ features:
       - auth.SessionStore.Save
   client.session_management.persist_session:
     status: implemented
-    note: |
-      A session is in memory only until it persists to a store, so the
-      capability's "memory only for the lifetime of the instance" is the
-      default rather than a toggle.
     symbols:
       - auth.Session.Persist
   database.configuration.access_token:
@@ -687,11 +642,6 @@ features:
       - postgrest.Option
   database.configuration.request_timeout:
     status: implemented
-    note: |
-      Construction-time timeouts ride the standard library: pass WithHTTPClient
-      an http.Client whose Timeout field is set. The wrapped transport
-      preserves the field and the deadline cancels in-flight requests,
-      response-body reads included.
     symbols:
       - core/configuration.WithHTTPClient
   database.mutate.delete:
@@ -712,10 +662,6 @@ features:
       - postgrest.MutationBuilder
   database.mutate.select_after_mutation:
     status: implemented
-    note: |
-      Executing a mutation through Collect returns its affected rows.
-      MutationBuilder.Returning narrows them for insert, update and delete,
-      and UpsertBuilder.Returning for upsert.
     symbols:
       - postgrest.MutationBuilder.Returning
       - postgrest.UpsertBuilder.Returning
@@ -747,11 +693,6 @@ features:
       - postgrest.ErrMissingTable
   database.query.rpc:
     status: implemented
-    note: |
-      POST and GET invocation, mode-declared by the caller per function
-      through RPC (the Rows and Value shapes) and RPCVoid. Counts with HEAD,
-      result shaping, resource embedding, raw-body parameters and custom media
-      are deferred.
     symbols:
       - postgrest.RPC
       - postgrest.RPCVoid

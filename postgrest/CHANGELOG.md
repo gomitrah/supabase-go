@@ -5,6 +5,19 @@ All notable changes to this module will be documented in this file.
 This module is one of a number of modules defined in a multi-module repository.
 Refer to [GitHub `../DEVELOPMENT.md`](https://github.com/supabase/supabase-go/blob/main/DEVELOPMENT.md#changelogs) for further details on structure and format, and to [GitHub `../CHANGELOG.md`](https://github.com/supabase/supabase-go/blob/main/CHANGELOG.md) for sibling modules.
 
+## Unreleased
+
+### Fixed
+
+Aligns our implementation of `RPCRowsCall.ReadOnly` and `RPCValueCall.ReadOnly` with the [cross-SDK function call spec](https://github.com/supabase/sdk/blob/03bcbe8025a80e56dddbd7f6ccfb49444d1e29e5/packages/capability-matrix/specs/database/query/rpc.md) for the `database.query.rpc` capability. A read-only call is now sent as a POST, as it is without `ReadOnly`, when one of its arguments cannot reach the function as a query parameter, where before it was always a GET:
+
+- a `null` argument now arrives as a null, where before it arrived as the text `null`
+- a string argument that starts like a filter, such as `in.the.park` or `not.available`, now arrives as given, where before the call failed or the function ran without it
+- an argument named for a request option, such as `select` or `limit`, or with a dot in its name, now arrives as given, where before PostgREST read it as that option or as the path of an embedded resource
+- an array or object argument now arrives as JSON, which PostgREST converts to the type of its parameter, where before an array went as a Postgres array literal, which a parameter of a JSON type rejects
+
+A call sent as a POST is never retried, and PostgREST runs it in a read-only transaction only when the function is declared `STABLE` or `IMMUTABLE`.
+
 ## `v0.1.0-alpha.5` (2026-12-02)
 
 ### Fixed

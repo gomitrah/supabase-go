@@ -13,4 +13,6 @@ The following documents will be helpful:
 Read the principles before writing or reviewing such a change, and cite a principle by a link to its heading.
 The conventions in this repository win for local matters such as commands, layout and style.
 
+A `note` in `sdk-compliance.yaml` says only what this SDK does not do of a capability the spec defines, never what the spec or the SDK's own docs already say, so an `implemented` entry carries none.
+
 The Go shape of the surface a capability adds is the `designing-public-interfaces` skill's territory.

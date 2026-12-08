@@ -56,9 +56,11 @@ func TestRPCPostModesAreNeverRetried(t *testing.T) {
 	}
 }
 
-// TestRPCReadOnlyModesAreRetried proves the read-only GET forms inherit the
-// automatic-retry contract untouched: a call answered with a transient 503 is
-// re-sent the full complement of times, because a GET is retryable.
+// TestRPCReadOnlyModesAreRetried proves that [Client] retries the read-only
+// rows and value forms of a function call made without arguments, each sent as
+// a GET. Against a server that answers every request with HTTP 503, with
+// retries enabled by [WithRetry], each is sent once and then re-sent
+// [exchange.MaximumRetries] times before it fails.
 func TestRPCReadOnlyModesAreRetried(t *testing.T) {
 	testCases := []struct {
 		name   string

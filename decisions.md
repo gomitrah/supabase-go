@@ -633,7 +633,7 @@ Resolution is the only preference any builder writes, so the model carries one r
 **What**:  
 `RPC[T](function)` is inert until a result shape is chosen - `Rows` for a set decoded per row, `Value` for one JSON value decoded whole - while `RPCVoid(function)` is the shapeless entry for a function returning nothing.
 `Arguments` chains the inputs, and omitting it runs the function on its defaults.
-Every call is a POST by default, and `ReadOnly` refines a `Rows` or `Value` call into a GET.
+Every call is a POST by default, and `ReadOnly` refines a `Rows` or `Value` call into a GET when its arguments can travel as query parameters.
 No RPC type carries filters, ordering or write verbs.
 
 **Why**:  

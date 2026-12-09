@@ -9,7 +9,7 @@ Refer to [GitHub `../DEVELOPMENT.md`](https://github.com/supabase/supabase-go/bl
 
 ### Fixed
 
-Aligns our implementation of `RPCRowsCall.ReadOnly` and `RPCValueCall.ReadOnly` with the [cross-SDK function call spec](https://github.com/supabase/sdk/blob/03bcbe8025a80e56dddbd7f6ccfb49444d1e29e5/packages/capability-matrix/specs/database/query/rpc.md) for the `database.query.rpc` capability. A read-only call is now sent as a POST, as it is without `ReadOnly`, when one of its arguments cannot reach the function as a query parameter, where before it was always a GET:
+Aligns our implementation of `RPCRowsCall.ReadOnly` and `RPCValueCall.ReadOnly` with the [cross-SDK function call spec](https://github.com/supabase/sdk/blob/5914e373794bca46b7d63021b908741017d070da/packages/capability-matrix/specs/database/query/rpc.md) for the `database.query.rpc` capability. A read-only call is now sent as a POST, as it is without `ReadOnly`, when one of its arguments cannot reach the function as a query parameter, where before it was always a GET:
 
 - a `null` argument now arrives as a null, where before it arrived as the text `null`
 - a string argument that starts like a filter, such as `in.the.park` or `not.available`, now arrives as given, where before the call failed or the function ran without it

@@ -56,9 +56,11 @@ func TestRPCPostModesAreNeverRetried(t *testing.T) {
 	}
 }
 
-// TestRPCReadOnlyModesAreRetried proves the read-only GET forms inherit the
-// automatic-retry contract untouched: a call answered with a transient 503 is
-// re-sent the full complement of times, because a GET is retryable.
+// TestRPCReadOnlyModesAreRetried proves that [Client] retries the read-only
+// rows and value forms of a function call made without arguments, each sent as
+// a GET. Against a server that answers every request with HTTP 503, with
+// retries enabled by [WithRetry], each is sent once and then re-sent
+// [exchange.MaximumRetries] times before it fails.
 func TestRPCReadOnlyModesAreRetried(t *testing.T) {
 	testCases := []struct {
 		name   string
@@ -92,5 +94,28 @@ func TestRPCReadOnlyModesAreRetried(t *testing.T) {
 				t.Errorf("requests = %d, want %d (a read-only GET call retries)", got, 1+exchange.MaximumRetries)
 			}
 		})
+	}
+}
+
+// TestRPCReadOnlyNullArgumentRetries pins how many requests a read-only call
+// holding a null argument sends to a server that answers every request with
+// HTTP 503, with retries enabled by [WithRetry]. The call is a POST, which
+// [Client] never retries. So it is sent once before it fails.
+func TestRPCReadOnlyNullArgumentRetries(t *testing.T) {
+	stubRetrySleep(t)
+	server, retryCounts := scriptedServer(t, scriptedResponse{status: http.StatusServiceUnavailable})
+	client := newRetryTestClient(t, server.URL)
+
+	_, _, err := CollectRaw(
+		t.Context(),
+		client,
+		RPC[int]("f").Arguments(map[string]any{"name": nil}).Value().ReadOnly(),
+		WithRetry(true),
+	)
+	if err == nil {
+		t.Fatal("call succeeded, want an error")
+	}
+	if got := len(*retryCounts); got != 1 {
+		t.Errorf("requests = %d, want 1 (the call is a POST, which is never retried)", got)
 	}
 }

@@ -39,8 +39,9 @@
 // table read, or [RPCBuilder.Value] for one JSON value, decoded whole by
 // [CollectRaw] - and [RPCBuilder.Arguments] passes its inputs. A function that
 // only reads may be declared [RPCRowsCall.ReadOnly], sending it as a GET that
-// qualifies for automatic retries and Supabase [read replicas]. A function
-// that returns nothing is called through [RPCVoid] and [Execute]:
+// qualifies for automatic retries and Supabase [read replicas] when its
+// arguments can travel in the query string. A function that returns nothing
+// is called through [RPCVoid] and [Execute]:
 //
 //	response, err := postgrest.Execute(
 //	    ctx,

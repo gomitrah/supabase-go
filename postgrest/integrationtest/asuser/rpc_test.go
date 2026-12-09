@@ -1,6 +1,7 @@
 package asuser
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -132,10 +133,10 @@ func TestRPCValueReadOnlyScalar(t *testing.T) {
 }
 
 // TestRPCArrayArgumentElements proves which elements of an array argument
-// reach the function through each transport: echo_text_array answers its
+// reach the function, with and without ReadOnly: echo_text_array answers its
 // text[] argument as it received it. The elements cover every reserved value,
-// an element spelling NULL and a null. Each arrives as sent, whether the call
-// is a POST or its read-only GET.
+// an element spelling NULL and a null. Each arrives as sent either way, since
+// an array argument makes a read-only call a POST too.
 func TestRPCArrayArgumentElements(t *testing.T) {
 	type arrayCase struct {
 		name     string
@@ -159,7 +160,7 @@ func TestRPCArrayArgumentElements(t *testing.T) {
 			query postgrest.RawQuery[[]any]
 		}{
 			{"POST", call},
-			{"ReadOnly GET", call.ReadOnly()},
+			{"ReadOnly", call.ReadOnly()},
 		}
 		for _, transport := range transports {
 			t.Run(testCase.name+" via "+transport.name, func(t *testing.T) {
@@ -172,6 +173,85 @@ func TestRPCArrayArgumentElements(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestRPCReadOnlyArguments proves a read-only call delivers each kind of
+// argument that cannot reach a function as a query parameter. The call is
+// sent as a POST, so every function answers what it was given: a null, a
+// string PostgREST would read as a filter, an argument whose name it would
+// read as an option of the request or as the path of an embedded resource and
+// an array for a jsonb parameter.
+func TestRPCReadOnlyArguments(t *testing.T) {
+	testCases := []struct {
+		name      string
+		function  string
+		arguments map[string]any
+		want      string
+	}{
+		{
+			name:      "a null",
+			function:  "echo_text",
+			arguments: map[string]any{"phrase": nil},
+			want:      `null`,
+		},
+		{
+			name:      "a string that is a filter",
+			function:  "echo_text",
+			arguments: map[string]any{"phrase": "eq.cello"},
+			want:      `"eq.cello"`,
+		},
+		{
+			name:      "a string starting with an operator and a dot",
+			function:  "echo_text",
+			arguments: map[string]any{"phrase": "in.the.park"},
+			want:      `"in.the.park"`,
+		},
+		{
+			name:      "a string starting with not and a dot",
+			function:  "echo_text",
+			arguments: map[string]any{"phrase": "not.available"},
+			want:      `"not.available"`,
+		},
+		{
+			name:      "an argument named for an option of the request",
+			function:  "echo_limit",
+			arguments: map[string]any{"limit": 3},
+			want:      `3`,
+		},
+		{
+			name:      "an argument with a dot in its name",
+			function:  "echo_dotted",
+			arguments: map[string]any{"piece.title": "Nocturne"},
+			want:      `"Nocturne"`,
+		},
+		{
+			name:      "an array for a jsonb parameter",
+			function:  "sum_numbers",
+			arguments: map[string]any{"numbers": []int{3, 4}},
+			want:      `7`,
+		},
+	}
+
+	client := newIntegrationClient(t)
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			answer, response, err := postgrest.CollectRaw(
+				t.Context(),
+				client,
+				postgrest.RPC[json.RawMessage](testCase.function).Arguments(testCase.arguments).Value().ReadOnly(),
+			)
+			if err != nil {
+				t.Fatalf("CollectRaw: %v", err)
+			}
+			if response.HTTPStatus != http.StatusOK {
+				t.Errorf("HTTPStatus = %d, want 200", response.HTTPStatus)
+			}
+			if got := string(answer); got != testCase.want {
+				t.Errorf("answer = %s, want %s", got, testCase.want)
+			}
+		})
 	}
 }
 
@@ -313,10 +393,11 @@ func TestRPCVolatileMutatesAndPersists(t *testing.T) {
 	}
 }
 
-// TestRPCWriteRejectedUnderReadOnly proves the read-only declaration cannot lie
-// its way into damage: raise_difficulty writes, so calling it through
-// Rows().ReadOnly() runs it in a READ ONLY transaction the server refuses,
-// surfacing as PostgreSQL's read_only_sql_transaction (25006) mapped to 405.
+// TestRPCWriteRejectedUnderReadOnly proves a read-only call sent as a GET
+// cannot write: raise_difficulty writes, so calling it through
+// Rows().ReadOnly() with an argument that travels in the query string runs it
+// in a READ ONLY transaction the server refuses, surfacing as PostgreSQL's
+// read_only_sql_transaction (25006) mapped to 405.
 func TestRPCWriteRejectedUnderReadOnly(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -337,6 +418,49 @@ func TestRPCWriteRejectedUnderReadOnly(t *testing.T) {
 	}
 	if typedError.HTTPStatus != http.StatusMethodNotAllowed {
 		t.Errorf("HTTPStatus = %d, want 405", typedError.HTTPStatus)
+	}
+}
+
+// TestRPCReadOnlyVolatileFunctionWithFilterLikeArgument proves what a volatile
+// function does under a read-only call whose argument starts with not and a
+// dot. The call is sent as a POST, which PostgREST runs in a read-write
+// transaction for a volatile function. raise_difficulty runs, so ReadOnly does
+// not stop its write: this test's row comes back changed and stays changed.
+func TestRPCReadOnlyVolatileFunctionWithFilterLikeArgument(t *testing.T) {
+	client := newIntegrationClient(t)
+	title := "not.yet.rehearsed"
+
+	_, err := postgrest.Execute(
+		t.Context(),
+		client,
+		postgrest.From[repertoirePiece]("repertoire").Insert(repertoirePiece{Title: title, Composer: "Bridge", Difficulty: 3}),
+	)
+	if err != nil {
+		t.Fatalf("seed Execute: %v", err)
+	}
+
+	rows, _, err := postgrest.Collect(
+		t.Context(),
+		client,
+		postgrest.RPC[repertoirePiece]("raise_difficulty").Arguments(map[string]any{"piece_title": title}).Rows().ReadOnly(),
+	)
+	if err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+	if len(rows) != 1 || rows[0].Difficulty != 4 {
+		t.Errorf("rows = %+v, want this test's row at difficulty 4", rows)
+	}
+
+	readBack, _, err := postgrest.CollectSingle(
+		t.Context(),
+		client,
+		postgrest.From[repertoirePiece]("repertoire").Eq("title", title),
+	)
+	if err != nil {
+		t.Fatalf("read-back CollectSingle: %v", err)
+	}
+	if readBack.Difficulty != 4 {
+		t.Errorf("persisted difficulty = %d, want 4", readBack.Difficulty)
 	}
 }
 

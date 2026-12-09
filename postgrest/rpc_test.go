@@ -11,6 +11,8 @@ import (
 	"github.com/supabase/supabase-go/postgrest"
 )
 
+// cSpell:ignore ilike imatch phfts plfts wfts
+
 // TestRPCRowsSendsPost pins the rows-shape wire form from both execution sides:
 // through Execute a POST to rpc/<function> carries the arguments as one JSON
 // object under the JSON media type with no Prefer header, and through Collect
@@ -62,9 +64,9 @@ func TestRPCRowsSendsPost(t *testing.T) {
 }
 
 // TestRPCRowsReadOnlySendsGet pins the read-only rows form: ReadOnly turns the
-// call into a GET whose arguments travel in the query string - a string bare, a
-// number verbatim, an array in the {1,2} literal form - with no body, no JSON
-// media type and no Prefer header.
+// call into a GET whose arguments travel in the query string - a string bare
+// and a number verbatim - with no body, no JSON media type and no Prefer
+// header.
 func TestRPCRowsReadOnlySendsGet(t *testing.T) {
 	server, record := captureServer(t, http.StatusOK, "[]")
 
@@ -73,7 +75,7 @@ func TestRPCRowsReadOnlySendsGet(t *testing.T) {
 		newTestClient(t, server),
 		postgrest.
 			RPC[map[string]any]("search_pieces").
-			Arguments(map[string]any{"name": "cello", "count": 2, "ids": []int{1, 2}}).
+			Arguments(map[string]any{"name": "cello", "count": 2}).
 			Rows().
 			ReadOnly(),
 	)
@@ -93,9 +95,6 @@ func TestRPCRowsReadOnlySendsGet(t *testing.T) {
 	if got, want := query.Get("count"), "2"; got != want {
 		t.Errorf("count = %q, want %q (a number travels verbatim)", got, want)
 	}
-	if got, want := query.Get("ids"), "{1,2}"; got != want {
-		t.Errorf("ids = %q, want %q (an array travels as a literal)", got, want)
-	}
 	if len(record.body) != 0 {
 		t.Errorf("body = %q, want empty (a GET sends no body)", record.body)
 	}
@@ -107,29 +106,51 @@ func TestRPCRowsReadOnlySendsGet(t *testing.T) {
 	}
 }
 
-// TestRPCReadOnlyArrayArgumentElements pins the Postgres array literal a
-// read-only call sends in its query string for an array argument, one case per
-// kind of element.
-func TestRPCReadOnlyArrayArgumentElements(t *testing.T) {
-	testCases := []struct {
-		name   string
-		values any
-		want   string
-	}{
-		{"plain text", []string{"cello", "double bass"}, `{cello,double bass}`},
-		{"a comma", []string{"a,b", "c"}, `{"a,b",c}`},
-		{"braces", []string{"{x", "x}"}, `{"{x","x}"}`},
-		{"a string shaped like a literal", []string{"{a,b}"}, `{"{a,b}"}`},
-		{"a double quote", []string{`say "hi"`}, `{"say \"hi\""}`},
-		{"a backslash", []string{`back\slash`}, `{"back\\slash"}`},
-		{"whitespace at an edge", []string{" padded "}, `{" padded "}`},
-		{"the empty string", []string{""}, `{""}`},
-		{"NULL in any letter case", []string{"NULL", "null", "Null"}, `{"NULL","null","Null"}`},
-		{"a null", []any{nil, "b"}, `{null,b}`},
-		{"numbers and booleans", []any{-2.5, 1e21, true}, `{-2.5,1e+21,true}`},
-		{"an object", []map[string]int{{"a": 1}}, `{"{\"a\":1}"}`},
-		{"a nested array", [][]string{{"a,b"}, {"c"}}, `{{"a,b"},{c}}`},
-		{"an empty array", []string{}, `{}`},
+// TestRPCReadOnlyRequestByArgument pins the request a read-only call sends for
+// each kind of argument: its method, its query string and its body. The call
+// is a GET whose arguments travel in the query string, unless one of them
+// cannot reach the function from there. Then it is a POST, with every argument
+// in the JSON body.
+func TestRPCReadOnlyRequestByArgument(t *testing.T) {
+	type requestCase struct {
+		name      string
+		arguments map[string]any
+		method    string
+		query     string
+		body      string
+	}
+	testCases := []requestCase{
+		{"a string", map[string]any{"name": "cello"}, http.MethodGet, "name=cello", ""},
+		{"the empty string", map[string]any{"name": ""}, http.MethodGet, "name=", ""},
+		{"a whole number", map[string]any{"count": 2}, http.MethodGet, "count=2", ""},
+		{"a fraction", map[string]any{"ratio": 1.5}, http.MethodGet, "ratio=1.5", ""},
+		{"a boolean", map[string]any{"flag": true}, http.MethodGet, "flag=true", ""},
+		{"two arguments", map[string]any{"b": 2, "a": 1}, http.MethodGet, "a=1&b=2", ""},
+		{"a name that starts with an option's name", map[string]any{"order_by": "title"}, http.MethodGet, "order_by=title", ""},
+		{"a dot with no operator before it", map[string]any{"name": "nothing.new"}, http.MethodGet, "name=nothing.new", ""},
+		{"an operator with letters before its dot", map[string]any{"name": "equal.to"}, http.MethodGet, "name=equal.to", ""},
+		{"an operator in capitals", map[string]any{"name": "EQ.5"}, http.MethodGet, "name=EQ.5", ""},
+		{"an operator after the start", map[string]any{"name": "a.eq.5"}, http.MethodGet, "name=a.eq.5", ""},
+		{"a modifier left open", map[string]any{"name": "wfts(english"}, http.MethodGet, "name=wfts(english", ""},
+		{"a modifier with no dot after it", map[string]any{"name": "fts(x)y"}, http.MethodGet, "name=fts(x)y", ""},
+		{"a null", map[string]any{"name": nil}, http.MethodPost, "", `{"name":null}`},
+		{"an array", map[string]any{"ids": []int{1, 2}}, http.MethodPost, "", `{"ids":[1,2]}`},
+		{"an empty array", map[string]any{"ids": []int{}}, http.MethodPost, "", `{"ids":[]}`},
+		{"an object", map[string]any{"options": map[string]int{"depth": 1}}, http.MethodPost, "", `{"options":{"depth":1}}`},
+		{"a dot in a name", map[string]any{"piece.title": "x"}, http.MethodPost, "", `{"piece.title":"x"}`},
+		{"a string starting not.", map[string]any{"name": "not.available"}, http.MethodPost, "", `{"name":"not.available"}`},
+		{"an operator, a modifier and a dot", map[string]any{"name": "fts(english).cat"}, http.MethodPost, "", `{"name":"fts(english).cat"}`},
+		{"a null beside a number", map[string]any{"count": 2, "name": nil}, http.MethodPost, "", `{"count":2,"name":null}`},
+	}
+	for _, option := range []string{"select", "columns", "on_conflict", "order", "limit", "offset", "and", "or"} {
+		testCases = append(testCases, requestCase{"an argument named " + option, map[string]any{option: "x"}, http.MethodPost, "", `{"` + option + `":"x"}`})
+	}
+	for _, operator := range []string{
+		"eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "match", "imatch",
+		"cs", "cd", "ov", "sl", "sr", "nxl", "nxr", "adj", "in", "is", "isdistinct",
+		"fts", "plfts", "phfts", "wfts",
+	} {
+		testCases = append(testCases, requestCase{"a string starting " + operator + ".", map[string]any{"name": operator + ".x"}, http.MethodPost, "", `{"name":"` + operator + `.x"}`})
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -138,15 +159,50 @@ func TestRPCReadOnlyArrayArgumentElements(t *testing.T) {
 			_, _, err := postgrest.Collect(
 				t.Context(),
 				newTestClient(t, server),
-				postgrest.RPC[map[string]any]("f").Arguments(map[string]any{"values": testCase.values}).Rows().ReadOnly(),
+				postgrest.RPC[map[string]any]("f").Arguments(testCase.arguments).Rows().ReadOnly(),
 			)
 			if err != nil {
 				t.Fatalf("Collect: %v", err)
 			}
-			if got := record.request.URL.Query().Get("values"); got != testCase.want {
-				t.Errorf("values = %s, want %s", got, testCase.want)
+			if got := record.request.Method; got != testCase.method {
+				t.Errorf("method = %q, want %q", got, testCase.method)
+			}
+			if got := record.request.URL.RawQuery; got != testCase.query {
+				t.Errorf("query = %q, want %q", got, testCase.query)
+			}
+			if got := string(record.body); got != testCase.body {
+				t.Errorf("body = %s, want %s", got, testCase.body)
 			}
 		})
+	}
+}
+
+// TestRPCReadOnlyNullArgumentHeaders pins the headers of a read-only call that
+// holds a null argument, sent through Collect by a client with a schema set.
+// The call is a POST, so it names the schema on Content-Profile and carries
+// the JSON media type and the Prefer header of a call without ReadOnly.
+func TestRPCReadOnlyNullArgumentHeaders(t *testing.T) {
+	server, record := captureServer(t, http.StatusOK, "[]")
+
+	_, _, err := postgrest.Collect(
+		t.Context(),
+		newTestClient(t, server).WithSchema("personal"),
+		postgrest.RPC[map[string]any]("f").Arguments(map[string]any{"name": nil}).Rows().ReadOnly(),
+	)
+	if err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+	if got := record.request.Header.Get("Accept-Profile"); got != "" {
+		t.Errorf("Accept-Profile = %q, want none", got)
+	}
+	if got, want := record.request.Header.Get("Content-Profile"), "personal"; got != want {
+		t.Errorf("Content-Profile = %q, want %q", got, want)
+	}
+	if got, want := record.request.Header.Get("Content-Type"), "application/json"; got != want {
+		t.Errorf("Content-Type = %q, want %q", got, want)
+	}
+	if got := record.request.Header.Values("Prefer"); !slices.Contains(got, "return=representation") {
+		t.Errorf("Prefer = %q, want it to carry return=representation", got)
 	}
 }
 

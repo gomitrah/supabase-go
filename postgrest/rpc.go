@@ -11,6 +11,8 @@ import (
 	"github.com/supabase/supabase-go/postgrest/internal/request"
 )
 
+// cSpell:ignore ilike imatch phfts plfts wfts
+
 // rpcPathSegment is the fixed first path segment PostgREST mounts its function
 // endpoint under, so a call addresses rpc/<function>.
 const rpcPathSegment = "rpc"
@@ -87,19 +89,38 @@ func (r RPCBuilder[T]) Value() RPCValueCall[T] {
 // runs every function. Pass it to [Collect] and its kin to decode the rows, to
 // [CollectRaw] to decode the whole result array, or to [Execute] to run it and
 // discard the rows. Chain [RPCRowsCall.ReadOnly] to declare the function
-// read-only and send it as a GET instead.
+// read-only and send it as a GET when its arguments can travel in the query
+// string.
 // An RPCRowsCall is an immutable value.
 type RPCRowsCall[T any] struct {
 	function  string
 	arguments any
 }
 
-// ReadOnly declares that the function only reads, sending the call as a GET
-// whose arguments travel in the query string. PostgREST runs a GET in a READ
-// ONLY transaction, so a function that writes fails rather than the declaration
-// taking effect, and the call becomes eligible for automatic retries, HTTP
-// caching and Supabase read replicas. The GET carries no request body, so it
-// cannot run through [Execute].
+// ReadOnly declares that the function only reads, so the call is sent as a GET
+// whose arguments travel in the query string.
+//
+// PostgREST runs a GET in a READ ONLY transaction, where a function that
+// writes fails. A GET is also eligible for automatic retries, HTTP caching and
+// Supabase read replicas.
+//
+// The call is sent as a POST instead, as it is without ReadOnly, when one of
+// its arguments cannot reach the function as a query parameter:
+//   - the argument's name is one PostgREST reads as an option of the request:
+//     select, columns, on_conflict, order, limit, offset, and, or
+//   - the argument's name contains a dot
+//   - the argument is null, an array or an object
+//   - the argument is a string that starts with not. or with a filter
+//     [operator], an optional parenthesized modifier and a dot, such as eq.5,
+//     in.the.park or fts(english).cat
+//
+// A call sent as a POST is never retried. PostgREST runs it in a READ ONLY
+// transaction only when the function is declared STABLE or IMMUTABLE, so
+// ReadOnly does not stop a VOLATILE function from writing.
+//
+// The returned call cannot run through [Execute].
+//
+// [operator]: https://docs.postgrest.org/en/stable/references/api/tables_views.html#operators
 func (c RPCRowsCall[T]) ReadOnly() RPCReadOnlyRowsCall[T] {
 	return RPCReadOnlyRowsCall[T](c)
 }
@@ -121,40 +142,39 @@ func (c RPCRowsCall[T]) executeState() queryState[T] { return c.postState() }
 func (RPCRowsCall[T]) mutation() {}
 
 // RPCReadOnlyRowsCall is a rows-returning function call declared read-only,
-// sent as a GET that PostgREST runs in a READ ONLY transaction. Pass it to
-// [Collect] and its kin to decode the rows, or to [CollectRaw] to decode the
-// whole result array. Being a GET, the call qualifies for automatic retries.
+// sent as [RPCRowsCall.ReadOnly] documents: as a GET, which qualifies for
+// automatic retries, or as a POST when an argument cannot travel in the query
+// string. Pass it to [Collect] and its kin to decode the rows, or to
+// [CollectRaw] to decode the whole result array.
 // An RPCReadOnlyRowsCall is an immutable value.
 type RPCReadOnlyRowsCall[T any] struct {
 	function  string
 	arguments any
 }
 
-func (c RPCReadOnlyRowsCall[T]) getState() queryState[T] {
-	return queryState[T]{request: rpcGetRequest(c.function, c.arguments)}
+func (c RPCReadOnlyRowsCall[T]) readOnlyState() queryState[T] {
+	return queryState[T]{request: rpcReadOnlyRequest(c.function, c.arguments)}
 }
 
 // state implements [Query].
-func (c RPCReadOnlyRowsCall[T]) state() queryState[T] { return c.getState() }
+func (c RPCReadOnlyRowsCall[T]) state() queryState[T] { return c.readOnlyState() }
 
 // rawState implements [RawQuery].
-func (c RPCReadOnlyRowsCall[T]) rawState() queryState[T] { return c.getState() }
+func (c RPCReadOnlyRowsCall[T]) rawState() queryState[T] { return c.readOnlyState() }
 
 // RPCValueCall is a function call declared to return one JSON value, sent as a
 // POST so it runs every function. Pass it to [CollectRaw] to decode the whole
 // body into T. Chain [RPCValueCall.ReadOnly] to declare the function read-only
-// and send it as a GET instead.
+// and send it as a GET when its arguments can travel in the query string.
 // An RPCValueCall is an immutable value.
 type RPCValueCall[T any] struct {
 	function  string
 	arguments any
 }
 
-// ReadOnly declares that the function only reads, sending the call as a GET
-// whose arguments travel in the query string. PostgREST runs a GET in a READ
-// ONLY transaction, so a function that writes fails rather than the declaration
-// taking effect, and the call becomes eligible for automatic retries, HTTP
-// caching and Supabase read replicas.
+// ReadOnly declares that the function only reads, sending the call as
+// [RPCRowsCall.ReadOnly] documents: as a GET whose arguments travel in the
+// query string, or as a POST when one of them cannot travel there.
 func (c RPCValueCall[T]) ReadOnly() RPCReadOnlyValueCall[T] {
 	return RPCReadOnlyValueCall[T](c)
 }
@@ -165,9 +185,9 @@ func (c RPCValueCall[T]) rawState() queryState[T] {
 }
 
 // RPCReadOnlyValueCall is a value-returning function call declared read-only,
-// sent as a GET that PostgREST runs in a READ ONLY transaction. Pass it to
-// [CollectRaw] to decode the whole body into T. Being a GET, the call qualifies
-// for automatic retries.
+// sent as [RPCRowsCall.ReadOnly] documents: as a GET, which qualifies for
+// automatic retries, or as a POST when an argument cannot travel in the query
+// string. Pass it to [CollectRaw] to decode the whole body into T.
 // An RPCReadOnlyValueCall is an immutable value.
 type RPCReadOnlyValueCall[T any] struct {
 	function  string
@@ -176,7 +196,7 @@ type RPCReadOnlyValueCall[T any] struct {
 
 // rawState implements [RawQuery].
 func (c RPCReadOnlyValueCall[T]) rawState() queryState[T] {
-	return queryState[T]{request: rpcGetRequest(c.function, c.arguments)}
+	return queryState[T]{request: rpcReadOnlyRequest(c.function, c.arguments)}
 }
 
 // RPCVoidCall is a call of a function that returns nothing, ready for [Execute],
@@ -222,17 +242,19 @@ func rpcPostRequest(function string, arguments any) request.Request {
 	return post.WithBody(body)
 }
 
-// rpcGetRequest builds the read-only GET form of a function call: each key of
-// the arguments object becomes a query parameter, so PostgREST runs the
-// function in a READ ONLY transaction. No arguments sends a bare query.
-// Arguments that do not marshal to a JSON object park a deferred build error,
-// since only an object maps onto named query parameters.
-func rpcGetRequest(function string, arguments any) request.Request {
+// rpcReadOnlyRequest builds the request of a function call declared read-only.
+// It is a GET carrying each key of the arguments object as a query parameter,
+// or a bare GET when no arguments were given. When rpcQueryParameter reports
+// that an argument cannot travel that way, it is the POST that rpcPostRequest
+// builds, its body the arguments as already encoded. Arguments that do not
+// marshal to a JSON object park a deferred build error, since only an object
+// maps onto named query parameters.
+func rpcReadOnlyRequest(function string, arguments any) request.Request {
 	get := request.New(http.MethodGet, rpcPathSegment, function)
 	if arguments == nil {
 		return get
 	}
-	object, err := rpcArgumentsObject(arguments)
+	encoded, object, err := rpcArgumentsObject(arguments)
 	if err != nil {
 		return get.WithError(err)
 	}
@@ -242,71 +264,96 @@ func rpcGetRequest(function string, arguments any) request.Request {
 	}
 	slices.Sort(keys)
 	for _, key := range keys {
-		get = get.WithParameter(key, rpcQueryValue(object[key]))
+		value, travels := rpcQueryParameter(key, object[key])
+		if !travels {
+			return rpcPostRequest(function, json.RawMessage(encoded))
+		}
+		get = get.WithParameter(key, value)
 	}
 	return get
 }
 
-// rpcArgumentsObject renders arguments as a JSON object so its keys can travel
-// as query parameters. A value that does not encode to an object - an array or
-// a scalar - yields an error naming the read-only requirement.
-func rpcArgumentsObject(arguments any) (map[string]json.RawMessage, error) {
+// rpcArgumentsObject encodes arguments as JSON and reads the encoding back as
+// an object, so its keys can travel as query parameters. It returns the
+// encoding beside the object. A value that does not encode to an object - an
+// array or a scalar - yields an error naming the read-only requirement.
+func rpcArgumentsObject(arguments any) ([]byte, map[string]json.RawMessage, error) {
 	encoded, err := json.Marshal(arguments)
 	if err != nil {
-		return nil, fmt.Errorf("postgrest: encoding rpc arguments: %w", err)
+		return nil, nil, fmt.Errorf("postgrest: encoding rpc arguments: %w", err)
 	}
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(encoded, &object); err != nil {
-		return nil, fmt.Errorf("postgrest: read-only rpc arguments must be a JSON object: %w", err)
+		return nil, nil, fmt.Errorf("postgrest: read-only rpc arguments must be a JSON object: %w", err)
 	}
-	return object, nil
+	return encoded, object, nil
 }
 
-// rpcQueryValue renders one argument value as its query-parameter text: a JSON
-// string bare, a JSON array as a Postgres array literal and anything else as
-// its JSON text.
-func rpcQueryValue(raw json.RawMessage) string {
+// rpcRequestOptions holds the query parameter names PostgREST reads as options
+// of a request, never as arguments of the function it calls.
+var rpcRequestOptions = []string{"select", "columns", "on_conflict", "order", "limit", "offset", "and", "or"}
+
+// filterOperators holds the operators that open a PostgREST filter, as eq
+// opens eq.5.
+var filterOperators = []string{
+	"eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "match", "imatch",
+	"cs", "cd", "ov", "sl", "sr", "nxl", "nxr", "adj", "in", "is", "isdistinct",
+	"fts", "plfts", "phfts", "wfts",
+}
+
+// rpcQueryParameter renders the argument called name as the value of its
+// query parameter: a JSON string bare and a number or boolean as its JSON
+// text. It reports false when the argument cannot reach the function as a
+// query parameter:
+//   - name is one of rpcRequestOptions
+//   - name contains a dot, which PostgREST reads as the path of an embedded
+//     resource
+//   - the value is null, an array or an object
+//   - the value's text starts like a filter, as startsLikeFilter reports
+func rpcQueryParameter(name string, raw json.RawMessage) (string, bool) {
+	if slices.Contains(rpcRequestOptions, name) || strings.Contains(name, ".") {
+		return "", false
+	}
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 {
-		return ""
+		return "", true
 	}
+	text := string(trimmed)
 	switch trimmed[0] {
+	case 'n', '[', '{':
+		return "", false
 	case '"':
-		var text string
-		if err := json.Unmarshal(trimmed, &text); err == nil {
-			return text
-		}
-	case '[':
-		var elements []json.RawMessage
-		if err := json.Unmarshal(trimmed, &elements); err == nil {
-			return rpcArrayLiteral(elements)
+		var unquoted string
+		if err := json.Unmarshal(trimmed, &unquoted); err == nil {
+			text = unquoted
 		}
 	}
-	return string(trimmed)
+	return text, !startsLikeFilter(text)
 }
 
-// rpcArrayLiteral renders a JSON array as a Postgres array literal, such as
-// {1,"a,b",null}, that Postgres reads back as the same elements.
-// Each element renders by its JSON kind:
-//   - null as a bare null
-//   - an array as a nested array literal
-//   - any other value as rpcQueryValue renders it, quoted by quoteArrayElement
-func rpcArrayLiteral(elements []json.RawMessage) string {
-	var builder strings.Builder
-	builder.WriteByte('{')
-	for index, element := range elements {
-		if index > 0 {
-			builder.WriteByte(',')
+// startsLikeFilter reports whether text starts the way a PostgREST filter
+// does: with not and a dot, or with one of filterOperators, an optional
+// parenthesized modifier and a dot, as eq.5, like(any).{a*,b*} and
+// fts(english).cat do.
+func startsLikeFilter(text string) bool {
+	if strings.HasPrefix(text, "not.") {
+		return true
+	}
+	for _, operator := range filterOperators {
+		rest, found := strings.CutPrefix(text, operator)
+		if !found {
+			continue
 		}
-		switch {
-		case bytes.Equal(element, []byte("null")), bytes.HasPrefix(element, []byte("[")):
-			builder.WriteString(rpcQueryValue(element))
-		default:
-			builder.WriteString(quoteArrayElement(rpcQueryValue(element)))
+		if strings.HasPrefix(rest, "(") {
+			if _, afterModifier, closed := strings.Cut(rest, ")"); closed {
+				rest = afterModifier
+			}
+		}
+		if strings.HasPrefix(rest, ".") {
+			return true
 		}
 	}
-	builder.WriteByte('}')
-	return builder.String()
+	return false
 }
 
 // Compile-time proof that each RPC call type satisfies exactly the sealed

@@ -10,10 +10,9 @@ A release is therefore prepared by:
 
 1. Running one or more scripts on a branch.
 2. Landing that work through an ordinary pull request.
-3. Release automation pushes the tags that the merged pull request declared.
-4. A human dispatches the Seed Release workflow, which pulls the tagged versions through the public Go module proxy.
+3. Release automation pushes the tags that the merged pull request declared, then pulls the tagged versions through the public Go module proxy.
 
-Steps 1, 2 and 4 are manually handled by a human operator (perhaps with AI assistance) positioning that human as the release gate where "sense checks" must be made. Only step 3 runs on its own, on every merge to `main`. While we could automate these steps more, and perhaps we might in the future, the release cadence and need for flexibility right now mean that this manual handling is the preferred operations method for now in this SDK.
+Steps 1 and 2 are manually handled by a human operator (perhaps with AI assistance) positioning that human as the release gate where "sense checks" must be made. Only step 3 runs on its own, on every merge to `main`.
 
 > [!TIP]
 > Most releases touch several modules at once, so the interactive wrapper described in [Cut a coordinated release](#cut-a-coordinated-release) is usually the preferred way to run them.
@@ -26,7 +25,7 @@ Tags for a module in a subdirectory [are path-prefixed](https://go.dev/ref/mod#v
 The scripts name the root module `.`, as [`go.work`](go.work) lists it, and the subdirectory modules by directory.
 Versions `v0.1.0-alpha.1` to `v0.1.0-alpha.4` of the root module were published from the `supabase/` subdirectory as `github.com/supabase/supabase-go/supabase`, under `supabase/`-prefixed tags and remain resolvable there.
 
-In the tree, the newest version heading in a module's [changelog](DEVELOPMENT.md#changelogs) declares that module's current version: `scripts/prepare-release.sh` writes it and [the Release Tags workflow](.github/workflows/release-tags.yml) reads it to know what to tag.
+In the tree, the newest version heading in a module's [changelog](DEVELOPMENT.md#changelogs) declares that module's current version: `scripts/prepare-release.sh` writes it and [the Release workflow](.github/workflows/release.yml) reads it to know what to tag.
 Choose each module's next version by hand from the entries under the `## Unreleased` heading of its changelog, which accumulate as changes merge, and from `./scripts/api-diff.sh <module>`, which lists the module's public API changes since its newest declared version.
 An incompatible change in that list with no changelog entry is an entry missing.
 A module whose changelog has no `## Unreleased` section has nothing to release, and the prepare script refuses to prepare it.
@@ -64,24 +63,20 @@ Tag pushes order themselves: the workflow derives dependency order from the sibl
 
    It works from committed files alone - no network and no Go module resolution, because pinned versions cannot resolve until their tags exist - and catches the anticipated failure modes: malformed or duplicate version headings, a forgotten pin, a pin naming a version its module never declared, a release prepared out of dependency order and a non-published module recording a sibling behind its newest release.
    Between the prepare commits of a multi-module release it fails on the pins not yet made - expected, and [explained in Troubleshooting](#the-consistency-check-failed-part-way-through-preparing-a-release).
-   CI runs the same script on every push, and the release-tags workflow runs it once more before pushing tags.
+   CI runs the same script on every push, and the Release workflow runs it once more before pushing tags.
 
 4. :technologist: Push the branch and open the PR.
    CI must be green before merge, and review approvals are welcome but not required: by the time the PR exists, its contents are mechanical bookkeeping over code already reviewed into `main`.
 
 5. :technologist: Merge.
 
-6. :robot: The release-tags workflow runs on the landing commit, finds each released module's newest declared version untagged and pushes the missing release tags in dependency order.
+6. :robot: The Release workflow runs on the landing commit, finds each released module's newest declared version untagged and pushes the missing release tags in dependency order.
    Its run summary lists what it tagged - or states plainly that it detected no release, which is what every ordinary merge to `main` shows.
-   When it pushed at least one tag, its `published` job records the release as a deployment in the `production` environment, which Swarmia counts for engineering metrics.
    If the run fails or its summary surprises you, see [Troubleshooting](#troubleshooting).
 
-7. :technologist: Seed the public Go module ecosystem: from [the GitHub Actions tab](https://github.com/supabase/supabase-go/actions), run the [Seed Release workflow](.github/workflows/seed-release.yml) on `main`, leaving its `landing-commit` input empty.
-   If `main` has moved on since the merge, name the landing commit in the input.
-   The run is safe to repeat at any time, and [`scripts/seed-release.sh`](scripts/seed-release.sh) runs the same locally.
-
-8. :robot: The run verifies the tagged content, pulls it through proxy.golang.org - **the point of no return** - and fails unless the proxy serves exactly what GitHub serves, reporting the outcome and the hash lines on its summary page.
+7. :robot: The run then verifies the tagged content, pulls it through proxy.golang.org - **the point of no return** - and fails unless the proxy serves exactly what GitHub serves, reporting the outcome and the hash lines on its summary page.
    Expect twenty minutes or so: the proxy answers 404 for freshly tagged versions for a while, and the run retries for up to two hours before giving up (see [Troubleshooting](#troubleshooting)).
+   On success, its `published` job records the release as a deployment in the `production` environment, which Swarmia counts for engineering metrics.
 
 ## Cut a coordinated release
 
@@ -121,15 +116,15 @@ At that moment a forgotten pin and a pin not yet made are indistinguishable, and
 
 Fix: nothing needs recovering - finish the sequence.
 Prepare and commit the remaining modules, and the last pin written turns the check green, which is why [Cut a release](#cut-a-release) places the pre-flight after every module is prepared.
-CI never sees the intermediate states: the branch is pushed once carrying all its commits, CI checks its tip and the release-tags workflow checks the landing commit on `main`.
+CI never sees the intermediate states: the branch is pushed once carrying all its commits, CI checks its tip and the Release workflow checks the landing commit on `main`.
 The intermediate commits stay inconsistent in history, visible only to a `git bisect` that runs the check across the release PR's commits, an inherent and accepted cost of preparing each module in its own commit.
 
 ### The proxy returned 404 for a freshly tagged version
 
-State: `seed-module-proxy.sh` fails reading a version's `.info` from proxy.golang.org with `404 Not Found` and a server response calling the freshly pushed tag an "unknown revision", even though the release-tags run succeeded, `git ls-remote --tags origin` shows every tag and `verify-release.sh` has already verified the same versions straight from GitHub. Under `seed-release.sh`, the log shows the same failure once a minute.
+State: `seed-module-proxy.sh` fails reading a version's `.info` from proxy.golang.org with `404 Not Found` and a server response calling the freshly pushed tag an "unknown revision", even though `git ls-remote --tags origin` shows every tag and `verify-release.sh` has already verified the same versions straight from GitHub. Under `seed-release.sh`, the log shows the same failure once a minute.
 The release is sound: the mirror answers from a cached view of the repository that predates the tag push, and a version requested before its tag was visible can hold the stale answer in place for a while.
 
-Fix: nothing, while the Seed Release run is still retrying - it tries again a minute apart for up to two hours, and a failed attempt seeds nothing. If it gave up, dispatch it again, naming the landing commit if `main` has moved on. By hand, re-run `./scripts/seed-module-proxy.sh` until it succeeds.
+Fix: nothing, while the Release run is still retrying - it tries again a minute apart for up to two hours, and a failed attempt seeds nothing. If it gave up, re-run its failed jobs. By hand, re-run `./scripts/seed-module-proxy.sh` until it succeeds.
 The proxy's [FAQ](https://proxy.golang.org/) expects a new version within a minute of an explicit request but allows up to 30 minutes for a cached stale answer to expire, and this repository's releases have waited about twenty minutes from tag push to a successful seed.
 If the 404 outlives the two hours by hours, [file a Go issue](https://github.com/golang/go/issues) titled with the prefix "proxy.golang.org:", as that FAQ asks.
 
@@ -138,7 +133,7 @@ If the 404 outlives the two hours by hours, [file a Go issue](https://github.com
 Gather three facts before choosing a fix.
 
 1. The landing commit: named on the merged release PR as "merged commit `<sha>` into `main`", and immediately after the merge it is also `git log --merges -1 origin/main`.
-2. What the release-tags workflow did: the repository's Actions tab lists its run against the landing commit, and that run's summary page states what it tagged, what it skipped and what it never reached.
+2. What the Release workflow did: the repository's Actions tab lists its run against the landing commit, and that run's summary page states what it tagged, what it skipped and what it never reached.
 3. Which tags exist on the GitHub remote, independent of any log or summary:
 
    ```bash
@@ -149,16 +144,16 @@ The gap between the declared versions and fact 3 is the entire problem, and each
 
 ### The workflow ran and failed
 
-State: the Actions tab shows a failed release-tags run at the landing commit.
+State: the Actions tab shows a failed Release run at the landing commit.
 Tags pushed before the failing step exist on the GitHub remote and the run's log names them, while the rest are missing.
 
-Fix: open the failed run's page and choose "Re-run all jobs".
+Fix: open the failed run's page and choose "Re-run failed jobs".
 A re-run executes at the landing commit, reports the already-pushed tags as already tagged and pushes the missing ones.
 Transient causes - a dropped connection, a runner lost mid-job - need nothing more.
 
 ### The workflow never started
 
-State: the Actions tab shows no release-tags run for the landing commit, so no tags have been pushed.
+State: the Actions tab shows no Release run for the landing commit, so no tags have been pushed.
 The usual cause is a GitHub platform incident (check GitHub's status page) delaying or, rarely, dropping the push event.
 
 Preferred fix: wait for the GitHub incident to resolve.
@@ -201,7 +196,7 @@ git push origin auth/v0.1.0-alpha.1
 
 ### The summary reports already tagged for a version you meant to release
 
-State: the release-tags run succeeded, but a module you meant to release is reported as already tagged, and `git ls-remote --tags origin` shows its tag pointing at a commit that is not the landing commit.
+State: the Release run succeeded, but a module you meant to release is reported as already tagged, and `git ls-remote --tags origin` shows its tag pointing at a commit that is not the landing commit.
 The module's newest changelog heading names a version that was released before.
 `prepare-release.sh` refuses to stamp a version its changelog already declares, so a heading was written or edited by hand somewhere.
 
@@ -211,7 +206,7 @@ Correct the changelog and release the module's next version through a fresh rele
 
 ### The consistency check failed on the landing commit
 
-State: the release-tags run is red at its `check-release-consistency.sh` step, which runs before any tagging, so this run pushed nothing.
+State: the Release run is red at its `check-release-consistency.sh` step, which runs before any tagging, so this run pushed nothing.
 `main`'s release bookkeeping violates an invariant despite the same check gating the release PR, which can happen when two PRs merge in quick succession and their combination breaks what neither broke alone.
 
 Fix: restore consistency with an ordinary PR.
@@ -221,7 +216,7 @@ The workflow run for that fix's landing commit pushes the release tags, which th
 ### After any recovery
 
 Confirm the end state: every declared version has its tag on the GitHub remote (fact 3 above) and the tagged content verifies and seeds, exactly as in step 7 of [Cut a release](#cut-a-release).
-The landing commit (fact 1) goes in the workflow's input, or in the script's optional argument, because recovery work seldom ends with HEAD checked out at it:
+The landing commit (fact 1) goes in the script's optional argument, because recovery work seldom ends with HEAD checked out at it:
 
 ```bash
 ./scripts/seed-release.sh <landing-commit>

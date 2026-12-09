@@ -220,7 +220,7 @@ resolve_release_commit() {
 # 'module version' line per workspace module (per the current checkout's
 # go.work) whose release tag on origin points at that commit, in go.work
 # order. Reads origin rather than local tags, so the result
-# reflects what the release-tags workflow actually pushed, and prints
+# reflects what the Release workflow actually pushed, and prints
 # nothing when no release tag points at the commit - callers decide whether
 # that is an error. Returns non-zero when a module carries several tags at
 # the commit or a tag's version half is not SemVer. $1 is the full commit

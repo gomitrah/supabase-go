@@ -1,27 +1,32 @@
-name: Release Tags
+name: Release
 
 # Runs on every push to main and is a no-op unless the pushed commit declares
 # a release: a merged release PR leaves each released module's changelog with
 # a newest version heading that has no corresponding release tag yet, and
-# this workflow pushes exactly those missing tags at the pushed
-# commit. Existing tags are never touched, so re-running a failed run (which
-# executes at the original commit) completes a partial tag push. See
-# RELEASING.md for the procedure and the fallbacks.
+# this workflow pushes exactly those missing tags at the pushed commit, then
+# seeds them through proxy.golang.org. Existing tags are never touched, so
+# re-running a failed run (which executes at the original commit) completes a
+# partial tag push. See RELEASING.md for the procedure and the fallbacks.
 on:
   push:
     branches: [main]
 
-# Pushing tags needs write access to repository contents. The checkout
-# action's persisted GITHUB_TOKEN credentials carry it into git push.
-permissions:
-  contents: write
+concurrency:
+  group: release
+  queue: max
 
+permissions:
+  contents: read
+
+# Jobs use versioned runner labels rather than the ubuntu-latest alias, as in
+# ci.yml. Thus bumped deliberately, like every other pin (see decisions.md).
 jobs:
   release-tags:
-
-    # Versioned runner label rather than the ubuntu-latest alias, as in
-    # ci.yml: bumped deliberately, like every other pin (see decisions.md).
     runs-on: ubuntu-26.04
+    permissions:
+      # Pushing tags needs write access to repository contents. The checkout
+      # action's persisted GITHUB_TOKEN credentials carry it into git push.
+      contents: write
     outputs:
       tags: ${{ steps.tags.outputs.tags }}
     steps:
@@ -47,11 +52,27 @@ jobs:
           tags="$(git tag --points-at HEAD)"
           echo "tags=${tags//$'\n'/ }" >> "$GITHUB_OUTPUT"
 
-  # Swarmia counts a successful run of this job as a production deployment.
-  # It runs only when this run pushed at least one release tag.
-  published:
+  seed-release:
     needs: release-tags
     if: needs.release-tags.outputs.tags != ''
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The scripts read go.work and download through the go tool (jq is
+      # part of the runner image). Seeding is our own environment, so it
+      # tracks stable.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+
+      - run: ./scripts/seed-release.sh
+
+  # Swarmia counts a successful run of this job as a production deployment.
+  # It runs only once this run has pushed and seeded a release.
+  published:
+    needs: [release-tags, seed-release]
     runs-on: ubuntu-26.04
     permissions: {}
     environment: production

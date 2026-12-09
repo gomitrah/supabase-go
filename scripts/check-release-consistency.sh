@@ -3,7 +3,7 @@
 # alone: no network and no Go module resolution, since pinned sibling versions
 # are not resolvable until their tags exist. The invariants hold on every
 # commit, release or not, so this runs in CI on every push as well as locally
-# before a release PR and in the release-tags workflow before it pushes tags.
+# before a release PR and in the Release workflow before it pushes tags.
 #
 # It catches the anticipated release failure modes: a malformed or duplicate
 # changelog version heading, a misplaced or empty Unreleased section, a

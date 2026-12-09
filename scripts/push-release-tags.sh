@@ -5,7 +5,7 @@
 # dependency order so a consumer never resolves a tagged module whose
 # sibling requirement is still untagged. Existing tags are left alone, so
 # re-running at the same commit pushes exactly the tags still missing and an
-# ordinary (non-release) commit is a no-op. The release-tags workflow runs
+# ordinary (non-release) commit is a no-op. The Release workflow runs
 # this on every push to main; run it locally from a clean checkout of the
 # release commit as the fallback (see RELEASING.md).
 set -euo pipefail
@@ -83,5 +83,5 @@ note ""
 if [ -z "${tagged_any}" ]; then
   note "**No release detected**: every declared version is already tagged, so this run pushed nothing."
 else
-  note "**Release tags pushed.** Dispatch the Seed Release workflow next, per RELEASING.md."
+  note "**Release tags pushed.**"
 fi

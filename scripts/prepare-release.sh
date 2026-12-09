@@ -4,7 +4,7 @@
 # non-published module's require of it to the released version and re-tidy
 # them, so their recorded versions match the new module graph. Everything it
 # does is reviewable working-tree change - it never commits, tags or pushes.
-# The release-tags workflow pushes the tag after the release PR merges, reading
+# The Release workflow pushes the tag after the release PR merges, reading
 # the changelog stamp this script writes. See RELEASING.md for the full,
 # dependency-ordered procedure.
 set -euo pipefail
@@ -164,4 +164,4 @@ echo "and opening the release PR, run the pre-flight check:"
 echo
 echo "  ./scripts/check-release-consistency.sh"
 echo
-echo "When the PR merges, the release-tags workflow pushes ${release_tag}."
+echo "When the PR merges, the Release workflow pushes ${release_tag}."

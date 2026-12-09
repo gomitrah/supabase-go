@@ -14,12 +14,9 @@
 # Usage: scripts/seed-release.sh [<landing-commit>]
 #
 # The optional argument names the release PR's landing commit, HEAD when
-# omitted, and is passed to both scripts. The Seed Release workflow
-# (.github/workflows/seed-release.yml) runs this script when dispatched by
-# hand after the release-tags workflow has pushed the tags. Run locally it
-# behaves the same, each attempt reading origin's tags afresh. The outcome,
-# the proxy's timing and the hash lines go to stdout and, in GitHub Actions,
-# to the workflow run's summary page.
+# omitted, and is passed to both scripts. Each attempt reads origin's tags
+# afresh. The outcome, the proxy's timing and the hash lines go to stdout
+# and, in GitHub Actions, to the workflow run's summary page.
 #
 # Safe to run again at any time, for any release: the proxy serves an already
 # seeded version from its immutable cache, each script replaces its own

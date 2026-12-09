@@ -41,7 +41,7 @@ commit_sha="$(resolve_release_commit "${1:-}")"
 released="$(released_versions_at "${commit_sha}")"
 if [ -z "${released}" ]; then
   echo "No release tags on origin point at ${commit_sha}." >&2
-  echo "Name a release PR's landing commit as the argument (HEAD when omitted), once the release-tags workflow has pushed its tags." >&2
+  echo "Name a release PR's landing commit as the argument (HEAD when omitted), once the Release workflow has pushed its tags." >&2
   exit 1
 fi
 

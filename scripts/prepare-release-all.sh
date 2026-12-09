@@ -122,7 +122,7 @@ if [ "${#direct_modules[@]}" -eq 0 ]; then
 fi
 
 # Dependency order over every workspace module, derived from the sibling
-# requires rather than hard-coded, as the release-tags workflow derives it.
+# requires rather than hard-coded, as the Release workflow derives it.
 remaining=()
 for module in ${workspace_modules}; do
   remaining+=("${module}")
@@ -400,4 +400,4 @@ echo
 echo "✅ Prepared $(printf '%s ' "${ordered_modules[@]}")on '${branch}', one commit per step."
 echo
 echo "Review the commits, push the branch and open the release PR."
-echo "When it merges, the release-tags workflow pushes the tags in dependency order."
+echo "When it merges, the Release workflow pushes the tags in dependency order."

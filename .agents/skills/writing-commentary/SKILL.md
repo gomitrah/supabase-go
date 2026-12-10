@@ -1,6 +1,6 @@
 ---
 name: writing-commentary
-description: Guides the content and style of all comments - Go doc comments on exported or internal identifiers, package overviews in doc.go, inline comments and comments in scripts, workflows, SQL and configuration files. Use when writing, editing or reviewing any comment on any surface, including comments authored in passing while implementing something else. Covers audience focus (API consumer versus codebase maintainer), contract-first phrasing and where rationale, history and cross-component notes belong instead.
+description: Guides the content and style of all comments - Go doc comments on exported or internal identifiers, package overviews in doc.go, inline comments and comments in scripts, workflows, SQL and configuration files. Use when writing, editing or reviewing any comment on any surface, including comments authored in passing while implementing something else. Covers audience focus (API consumer versus codebase maintainer), contract-first phrasing, how a Go comment wraps and where rationale, history and cross-component notes belong instead.
 ---
 
 The following documents will be helpful:
@@ -12,6 +12,14 @@ The following documents will be helpful:
 | [`standard.md`](../../../standard.md) | The requirement that every exported identifier carries a Go-idiomatic doc comment with runnable examples where apt - the coverage rule that the Commentary section's content rules complement. Frozen: consult it, never edit it (see `DEVELOPMENT.md`). |
 
 When removing why-content from an existing comment, check whether [`decisions.md`](../../../decisions.md) already records it and move it there in the same change if not.
+
+## Wrapping Go Comments
+
+`scripts/lint.sh` fails a Go comment line wider than 100 columns, indentation included, where a tab counts as four columns. The two numbers are the `limit` and `tabWidth` constants of the [`commentwidth`](../../../tools/go/sdkchecker/commentwidth/commentwidth.go) analyzer.
+
+When a comment's text wraps, fill each line with as many whole words as fit within that width and break at the last space that keeps it there. Punctuation is no reason to break sooner, whether a comma or the end of a sentence.
+
+A spaced dash never starts a line, where it would read as a list item. Where one would, the word before it moves to the next line with it.
 
 ## Supabase Writing Skill
 

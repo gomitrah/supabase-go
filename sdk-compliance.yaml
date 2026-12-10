@@ -595,16 +595,11 @@ features:
       - core/configuration.Configuration.Logger
       - core/configuration.WithLogger
   client.observability.trace_propagation:
-    status: implemented
+    status: partially_implemented
     note: |
-      Vendor-neutral by construction rather than through SDK-owned trace
-      machinery: every call's context.Context reaches its outgoing request,
-      and WithHTTPClient injects a caller-instrumented transport (for example
-      otelhttp.NewTransport) that reads the active span from the request
-      context and writes the W3C trace context headers. No OpenTelemetry type
-      or dependency enters the SDK surface, and no host allow-list is needed
-      because the injected transport serves only this SDK's requests to the
-      project URL.
+      The SDK reads no active trace and adds no trace header of its own, so it
+      does not withhold tracestate and baggage on an unsampled trace, nor drop
+      and log a malformed traceparent.
     symbols:
       - core/configuration.WithHTTPClient
   client.request_configuration.custom_http_client:

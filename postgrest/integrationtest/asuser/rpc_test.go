@@ -10,9 +10,8 @@ import (
 	"github.com/supabase/supabase-go/postgrest"
 )
 
-// repertoireContains reports whether rows carry a piece with the given title,
-// letting a function test assert on its own seeded rows without depending on the
-// shared table being otherwise empty.
+// repertoireContains reports whether rows carry a piece with the given title, letting a function
+// test assert on its own seeded rows without depending on the shared table being otherwise empty.
 func repertoireContains(rows []repertoirePiece, title string) bool {
 	for _, row := range rows {
 		if row.Title == title {
@@ -22,10 +21,9 @@ func repertoireContains(rows []repertoirePiece, title string) bool {
 	return false
 }
 
-// TestRPCRowsSetReturning proves a table-valued function decodes like a table
-// read: repertoire_easier_than returns a set of repertoire rows through Rows()
-// and Collect, carrying this test's below-threshold seed and excluding its
-// above-threshold one.
+// TestRPCRowsSetReturning proves a table-valued function decodes like a table read:
+// repertoire_easier_than returns a set of repertoire rows through Rows() and Collect, carrying this
+// test's below-threshold seed and excluding its above-threshold one.
 func TestRPCRowsSetReturning(t *testing.T) {
 	client := newIntegrationClient(t)
 	easy := "RPC rows set returning easy"
@@ -62,9 +60,9 @@ func TestRPCRowsSetReturning(t *testing.T) {
 	}
 }
 
-// TestRPCRowsReadOnlyViaGet proves the read-only rows form calls the function
-// over GET end to end: repertoire_easier_than is stable, so it runs under the
-// READ ONLY transaction a GET opens and its rows still decode through Collect.
+// TestRPCRowsReadOnlyViaGet proves the read-only rows form calls the function over GET end to end:
+// repertoire_easier_than is stable, so it runs under the READ ONLY transaction a GET opens and its
+// rows still decode through Collect.
 func TestRPCRowsReadOnlyViaGet(t *testing.T) {
 	client := newIntegrationClient(t)
 	easy := "RPC rows read-only via get"
@@ -91,9 +89,8 @@ func TestRPCRowsReadOnlyViaGet(t *testing.T) {
 	}
 }
 
-// TestRPCValueScalar proves a scalar-returning function decodes whole through
-// Value() and CollectRaw: add_them answers a bare 3, handed back with no row
-// wrapper.
+// TestRPCValueScalar proves a scalar-returning function decodes whole through Value() and
+// CollectRaw: add_them answers a bare 3, handed back with no row wrapper.
 func TestRPCValueScalar(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -113,9 +110,9 @@ func TestRPCValueScalar(t *testing.T) {
 	}
 }
 
-// TestRPCValueReadOnlyScalar proves the read-only value form calls the scalar
-// function over GET: add_them is immutable, so it runs read-only and still
-// answers 3, its arguments carried in the query string.
+// TestRPCValueReadOnlyScalar proves the read-only value form calls the scalar function over GET:
+// add_them is immutable, so it runs read-only and still answers 3, its arguments carried in the
+// query string.
 func TestRPCValueReadOnlyScalar(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -132,11 +129,10 @@ func TestRPCValueReadOnlyScalar(t *testing.T) {
 	}
 }
 
-// TestRPCArrayArgumentElements proves which elements of an array argument
-// reach the function, with and without ReadOnly: echo_text_array answers its
-// text[] argument as it received it. The elements cover every reserved value,
-// an element spelling NULL and a null. Each arrives as sent either way, since
-// an array argument makes a read-only call a POST too.
+// TestRPCArrayArgumentElements proves which elements of an array argument reach the function, with
+// and without ReadOnly: echo_text_array answers its text[] argument as it received it. The elements
+// cover every reserved value, an element spelling NULL and a null. Each arrives as sent either way,
+// since an array argument makes a read-only call a POST too.
 func TestRPCArrayArgumentElements(t *testing.T) {
 	type arrayCase struct {
 		name     string
@@ -176,12 +172,11 @@ func TestRPCArrayArgumentElements(t *testing.T) {
 	}
 }
 
-// TestRPCReadOnlyArguments proves a read-only call delivers each kind of
-// argument that cannot reach a function as a query parameter. The call is
-// sent as a POST, so every function answers what it was given: a null, a
-// string PostgREST would read as a filter, an argument whose name it would
-// read as an option of the request or as the path of an embedded resource and
-// an array for a jsonb parameter.
+// TestRPCReadOnlyArguments proves a read-only call delivers each kind of argument that cannot reach
+// a function as a query parameter. The call is sent as a POST, so every function answers what it
+// was given: a null, a string PostgREST would read as a filter, an argument whose name it would
+// read as an option of the request or as the path of an embedded resource and an array for a jsonb
+// parameter.
 func TestRPCReadOnlyArguments(t *testing.T) {
 	testCases := []struct {
 		name      string
@@ -255,9 +250,9 @@ func TestRPCReadOnlyArguments(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybeFunctionArrayValue proves what a slice Row receives
-// from a function's single array value against real PostgREST, which counts
-// that value as one row: echo_text_array answers its text[] argument.
+// TestCollectSingleMaybeFunctionArrayValue proves what a slice Row receives from a function's
+// single array value against real PostgREST, which counts that value as one row: echo_text_array
+// answers its text[] argument.
 func TestCollectSingleMaybeFunctionArrayValue(t *testing.T) {
 	client := newIntegrationClient(t)
 	instruments := []string{"violin", "viola", "cello"}
@@ -278,10 +273,9 @@ func TestCollectSingleMaybeFunctionArrayValue(t *testing.T) {
 	}
 }
 
-// TestRPCValueSingleUnnamedJSONParameter proves the single-unnamed-parameter
-// call from both sides of PostgREST's payload rule: the arguments become the
-// whole request body, and an array body is accepted only when every element is
-// an object carrying one shared key set.
+// TestRPCValueSingleUnnamedJSONParameter proves the single-unnamed-parameter call from both sides
+// of PostgREST's payload rule: the arguments become the whole request body, and an array body is
+// accepted only when every element is an object carrying one shared key set.
 func TestRPCValueSingleUnnamedJSONParameter(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -315,9 +309,8 @@ func TestRPCValueSingleUnnamedJSONParameter(t *testing.T) {
 	})
 }
 
-// TestRPCDefaultParameterOmitted proves omitting Arguments sends the empty
-// object, so a defaulted parameter takes its default: greet answers "hello
-// world" with no name supplied.
+// TestRPCDefaultParameterOmitted proves omitting Arguments sends the empty object, so a defaulted
+// parameter takes its default: greet answers "hello world" with no name supplied.
 func TestRPCDefaultParameterOmitted(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -334,8 +327,8 @@ func TestRPCDefaultParameterOmitted(t *testing.T) {
 	}
 }
 
-// TestRPCVoidFunction proves a void function applies through RPCVoid and
-// Execute: the call returns 204 with no body to decode.
+// TestRPCVoidFunction proves a void function applies through RPCVoid and Execute: the call returns
+// 204 with no body to decode.
 func TestRPCVoidFunction(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -352,9 +345,8 @@ func TestRPCVoidFunction(t *testing.T) {
 	}
 }
 
-// TestRPCVolatileMutatesAndPersists proves a volatile function's writes persist:
-// raise_difficulty bumps this test's row through Rows() and returns it, and a
-// read-back confirms the change landed.
+// TestRPCVolatileMutatesAndPersists proves a volatile function's writes persist: raise_difficulty
+// bumps this test's row through Rows() and returns it, and a read-back confirms the change landed.
 func TestRPCVolatileMutatesAndPersists(t *testing.T) {
 	client := newIntegrationClient(t)
 	title := "RPC volatile mutates and persists"
@@ -393,10 +385,9 @@ func TestRPCVolatileMutatesAndPersists(t *testing.T) {
 	}
 }
 
-// TestRPCWriteRejectedUnderReadOnly proves a read-only call sent as a GET
-// cannot write: raise_difficulty writes, so calling it through
-// Rows().ReadOnly() with an argument that travels in the query string runs it
-// in a READ ONLY transaction the server refuses, surfacing as PostgreSQL's
+// TestRPCWriteRejectedUnderReadOnly proves a read-only call sent as a GET cannot write:
+// raise_difficulty writes, so calling it through Rows().ReadOnly() with an argument that travels in
+// the query string runs it in a READ ONLY transaction the server refuses, surfacing as PostgreSQL's
 // read_only_sql_transaction (25006) mapped to 405.
 func TestRPCWriteRejectedUnderReadOnly(t *testing.T) {
 	client := newIntegrationClient(t)
@@ -421,11 +412,10 @@ func TestRPCWriteRejectedUnderReadOnly(t *testing.T) {
 	}
 }
 
-// TestRPCReadOnlyVolatileFunctionWithFilterLikeArgument proves what a volatile
-// function does under a read-only call whose argument starts with not and a
-// dot. The call is sent as a POST, which PostgREST runs in a read-write
-// transaction for a volatile function. raise_difficulty runs, so ReadOnly does
-// not stop its write: this test's row comes back changed and stays changed.
+// TestRPCReadOnlyVolatileFunctionWithFilterLikeArgument proves what a volatile function does under
+// a read-only call whose argument starts with not and a dot. The call is sent as a POST, which
+// PostgREST runs in a read-write transaction for a volatile function. raise_difficulty runs, so
+// ReadOnly does not stop its write: this test's row comes back changed and stays changed.
 func TestRPCReadOnlyVolatileFunctionWithFilterLikeArgument(t *testing.T) {
 	client := newIntegrationClient(t)
 	title := "not.yet.rehearsed"
@@ -464,8 +454,8 @@ func TestRPCReadOnlyVolatileFunctionWithFilterLikeArgument(t *testing.T) {
 	}
 }
 
-// TestRPCUnknownFunction proves an unknown function surfaces as a typed error:
-// PostgREST answers a missing rpc target with PGRST202 at HTTP 404.
+// TestRPCUnknownFunction proves an unknown function surfaces as a typed error: PostgREST answers a
+// missing rpc target with PGRST202 at HTTP 404.
 func TestRPCUnknownFunction(t *testing.T) {
 	client := newIntegrationClient(t)
 

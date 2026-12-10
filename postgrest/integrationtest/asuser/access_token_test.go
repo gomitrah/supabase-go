@@ -14,14 +14,14 @@ import (
 
 // cSpell:ignore alice
 
-// constantAccessToken returns a provider resolving to the given token, the
-// documented attachment for a token already in hand.
+// constantAccessToken returns a provider resolving to the given token, the documented attachment
+// for a token already in hand.
 func constantAccessToken(token string) configuration.AccessTokenProvider {
 	return func(context.Context) (string, error) { return token, nil }
 }
 
-// practiceLog maps the row type of the public.practice_logs table. The id is a
-// server-defaulted UUID, so omitzero leaves it out of an insert.
+// practiceLog maps the row type of the public.practice_logs table. The id is a server-defaulted
+// UUID, so omitzero leaves it out of an insert.
 type practiceLog struct {
 	ID      string `json:"id,omitzero"`
 	UserID  string `json:"user_id"`
@@ -29,10 +29,9 @@ type practiceLog struct {
 	Minutes int    `json:"minutes"`
 }
 
-// TestAccessTokenRLSIsolation is the readiness signal: two signed-up users each
-// insert their own rows through derived clients, and each reads back exactly
-// their own - the database applying each user's Row Level Security policies from
-// the attached token.
+// TestAccessTokenRLSIsolation is the readiness signal: two signed-up users each insert their own
+// rows through derived clients, and each reads back exactly their own - the database applying each
+// user's Row Level Security policies from the attached token.
 func TestAccessTokenRLSIsolation(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	alice := testkit.SignUpUser(t, projectURL, apiKey)
@@ -86,10 +85,10 @@ func TestAccessTokenRLSIsolation(t *testing.T) {
 	}
 }
 
-// TestAccessTokenAnonymousBaseSeesNothing proves the base publishable-key client
-// carries no user identity and Row Level Security filters it silently: after a
-// user inserts a row, the base client's read returns an empty slice at HTTP 200,
-// not a permission error - and no token bled onto the base client.
+// TestAccessTokenAnonymousBaseSeesNothing proves the base publishable-key client carries no user
+// identity and Row Level Security filters it silently: after a user inserts a row, the base
+// client's read returns an empty slice at HTTP 200, not a permission error - and no token bled onto
+// the base client.
 func TestAccessTokenAnonymousBaseSeesNothing(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	user := testkit.SignUpUser(t, projectURL, apiKey)
@@ -118,10 +117,9 @@ func TestAccessTokenAnonymousBaseSeesNothing(t *testing.T) {
 	}
 }
 
-// TestAccessTokenCrossTenantInsertRejected proves the with-check insert policy
-// stops one user forging another's row: Alice inserting a row that claims Bob's
-// id is refused with the RLS violation, HTTP 403 code 42501 - the grant-versus-
-// policy failure asymmetry, pinned.
+// TestAccessTokenCrossTenantInsertRejected proves the with-check insert policy stops one user
+// forging another's row: Alice inserting a row that claims Bob's id is refused with the RLS
+// violation, HTTP 403 code 42501 - the grant-versus-policy failure asymmetry, pinned.
 func TestAccessTokenCrossTenantInsertRejected(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	alice := testkit.SignUpUser(t, projectURL, apiKey)
@@ -146,11 +144,10 @@ func TestAccessTokenCrossTenantInsertRejected(t *testing.T) {
 	}
 }
 
-// TestAccessTokenCrossTenantUpdateInvisible proves the using clause filters a
-// cross-tenant update invisibly rather than erroring: Alice's update of Bob's
-// row matches nothing (nil error, zero rows), and Bob reads his row back
-// unchanged. This silent-filter semantic is the classic consumer surprise, so
-// it earns its own test.
+// TestAccessTokenCrossTenantUpdateInvisible proves the using clause filters a cross-tenant update
+// invisibly rather than erroring: Alice's update of Bob's row matches nothing (nil error, zero
+// rows), and Bob reads his row back unchanged. This silent-filter semantic is the classic consumer
+// surprise, so it earns its own test.
 func TestAccessTokenCrossTenantUpdateInvisible(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	alice := testkit.SignUpUser(t, projectURL, apiKey)
@@ -193,11 +190,10 @@ func TestAccessTokenCrossTenantUpdateInvisible(t *testing.T) {
 	}
 }
 
-// TestAccessTokenPerReadProviderOverridesClientProvider proves the precedence
-// contract on the wire: a client derived for Alice, given Bob's token as a
-// per-read option for one call, returns Bob's rows, and the next call without
-// the option is Alice again - so the option scopes to its call and leaks no
-// state.
+// TestAccessTokenPerReadProviderOverridesClientProvider proves the precedence contract on the wire:
+// a client derived for Alice, given Bob's token as a per-read option for one call, returns Bob's
+// rows, and the next call without the option is Alice again - so the option scopes to its call and
+// leaks no state.
 func TestAccessTokenPerReadProviderOverridesClientProvider(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	alice := testkit.SignUpUser(t, projectURL, apiKey)
@@ -238,9 +234,9 @@ func TestAccessTokenPerReadProviderOverridesClientProvider(t *testing.T) {
 	}
 }
 
-// TestAccessTokenRPCCarriesClaims proves the attached token's claims reach a
-// Postgres function on both RPC transports: current_user_id() decodes to the
-// caller's id through CollectRaw over a POST and over a read-only GET alike.
+// TestAccessTokenRPCCarriesClaims proves the attached token's claims reach a Postgres function on
+// both RPC transports: current_user_id() decodes to the caller's id through CollectRaw over a POST
+// and over a read-only GET alike.
 func TestAccessTokenRPCCarriesClaims(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	alice := testkit.SignUpUser(t, projectURL, apiKey)
@@ -273,11 +269,10 @@ func TestAccessTokenRPCCarriesClaims(t *testing.T) {
 	})
 }
 
-// TestAccessTokenOpaqueTokenRejectedByServer is the opacity contract's
-// server-side backstop: a provider resolving to a double-prefixed "Bearer <jwt>"
-// (the classic mistake) is sent verbatim and rejected every time, so the call
-// spends its whole re-send budget - the provider is asked four times (initial
-// plus three renewal re-asks) - before surfacing HTTP 401. It doubles as the
+// TestAccessTokenOpaqueTokenRejectedByServer is the opacity contract's server-side backstop: a
+// provider resolving to a double-prefixed "Bearer <jwt>" (the classic mistake) is sent verbatim and
+// rejected every time, so the call spends its whole re-send budget - the provider is asked four
+// times (initial plus three renewal re-asks) - before surfacing HTTP 401. It doubles as the
 // wire-level budget-exhaustion proof.
 func TestAccessTokenOpaqueTokenRejectedByServer(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
@@ -303,11 +298,10 @@ func TestAccessTokenOpaqueTokenRejectedByServer(t *testing.T) {
 	}
 }
 
-// TestAccessTokenRenewalRecoversStaleToken proves renewal against the real
-// stack: a provider that vends a garbage token first and the user's real token
-// thereafter recovers within one call - the server's 401 triggers one re-ask and
-// the re-send succeeds, returning the user's rows with the provider asked
-// exactly twice.
+// TestAccessTokenRenewalRecoversStaleToken proves renewal against the real stack: a provider that
+// vends a garbage token first and the user's real token thereafter recovers within one call - the
+// server's 401 triggers one re-ask and the re-send succeeds, returning the user's rows with the
+// provider asked exactly twice.
 func TestAccessTokenRenewalRecoversStaleToken(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	user := testkit.SignUpUser(t, projectURL, apiKey)

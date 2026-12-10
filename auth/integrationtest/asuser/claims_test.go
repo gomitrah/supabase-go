@@ -8,10 +8,10 @@ import (
 	"github.com/supabase/supabase-go/integration-testing/testkit"
 )
 
-// TestGetClaimsVerifiesSignedUpUser signs up a real user and verifies the
-// issued access token locally against the stack's published signing key. The
-// pinned CLI signs access tokens with an asymmetric ES256 key, so this
-// exercises the JWK Set verification path end to end, not the server fallback.
+// TestGetClaimsVerifiesSignedUpUser signs up a real user and verifies the issued access token
+// locally against the stack's published signing key. The pinned CLI signs access tokens with an
+// asymmetric ES256 key, so this exercises the JWK Set verification path end to end, not the server
+// fallback.
 func TestGetClaimsVerifiesSignedUpUser(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	user := testkit.SignUpUser(t, projectURL, apiKey)
@@ -40,9 +40,8 @@ func TestGetClaimsVerifiesSignedUpUser(t *testing.T) {
 	}
 }
 
-// TestGetClaimsRejectsTamperedToken proves local verification rejects a forged
-// token: a real token whose signature has been altered fails against the
-// published key rather than being accepted.
+// TestGetClaimsRejectsTamperedToken proves local verification rejects a forged token: a real token
+// whose signature has been altered fails against the published key rather than being accepted.
 func TestGetClaimsRejectsTamperedToken(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	user := testkit.SignUpUser(t, projectURL, apiKey)
@@ -54,8 +53,8 @@ func TestGetClaimsRejectsTamperedToken(t *testing.T) {
 	}
 }
 
-// TestGetUserRoundTrip fetches the signed-up user's profile from the Auth
-// server and confirms a garbage token is rejected.
+// TestGetUserRoundTrip fetches the signed-up user's profile from the Auth server and confirms a
+// garbage token is rejected.
 func TestGetUserRoundTrip(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	user := testkit.SignUpUser(t, projectURL, apiKey)

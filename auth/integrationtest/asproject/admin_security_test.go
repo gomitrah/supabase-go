@@ -14,11 +14,10 @@ import (
 	"github.com/supabase/supabase-go/integration-testing/testkit"
 )
 
-// enrollTOTPFactor enrolls a TOTP factor for the user accessToken belongs to
-// and returns the new factor's id. It calls the user-side enrollment endpoint
-// over raw HTTP deliberately: the MFA admin capabilities act on enrolled
-// factors, and enrollment itself is a different, user-side capability this SDK
-// does not offer yet.
+// enrollTOTPFactor enrolls a TOTP factor for the user accessToken belongs to and returns the new
+// factor's id. It calls the user-side enrollment endpoint over raw HTTP deliberately: the MFA admin
+// capabilities act on enrolled factors, and enrollment itself is a different, user-side capability
+// this SDK does not offer yet.
 func enrollTOTPFactor(t *testing.T, projectURL, apiKey, accessToken, friendlyName string) string {
 	t.Helper()
 	payload, err := json.Marshal(map[string]string{"factor_type": "totp", "friendly_name": friendlyName})
@@ -55,9 +54,9 @@ func enrollTOTPFactor(t *testing.T, projectURL, apiKey, accessToken, friendlyNam
 	return factor.ID
 }
 
-// TestAdminSignOut proves revocation against the session surface: a token
-// works before, survives a sign-out that spares its session and fails with
-// the server's session_not_found once its session is revoked.
+// TestAdminSignOut proves revocation against the session surface: a token works before, survives a
+// sign-out that spares its session and fails with the server's session_not_found once its session
+// is revoked.
 func TestAdminSignOut(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	user := testkit.SignUpUser(t, projectURL, apiKey)
@@ -104,10 +103,9 @@ func TestAdminSignOut(t *testing.T) {
 	}
 }
 
-// TestAdminMFAFactors walks one factor through its whole admin lifecycle -
-// list after enrollment, the user resource mirroring it, rename, the ignored
-// phone number, the bare update, delete - asserting every property the served
-// factor carries at each step.
+// TestAdminMFAFactors walks one factor through its whole admin lifecycle - list after enrollment,
+// the user resource mirroring it, rename, the ignored phone number, the bare update, delete -
+// asserting every property the served factor carries at each step.
 func TestAdminMFAFactors(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	user := testkit.SignUpUser(t, projectURL, apiKey)
@@ -174,8 +172,7 @@ func TestAdminMFAFactors(t *testing.T) {
 		t.Errorf("CreatedAt = %v, want the enrollment instant %v unchanged", renamed.CreatedAt(), enrolled.CreatedAt())
 	}
 
-	// A phone number on a TOTP factor is ignored, success and all, as the
-	// option documents.
+	// A phone number on a TOTP factor is ignored, success and all, as the option documents.
 	unchangedResult, err := admin.UpdateMFAFactor(t.Context(), user.ID, factorID, mfafactor.WithPhone("+15555550123"))
 	if err != nil {
 		t.Fatalf("UpdateMFAFactor with WithPhone: %v", err)

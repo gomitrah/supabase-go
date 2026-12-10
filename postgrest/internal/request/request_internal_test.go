@@ -8,10 +8,9 @@ import (
 
 // cSpell:ignore losslessness xfdinvalid
 
-// TestQueryOctetSafe sweeps every possible octet against the literal safe
-// set: ASCII letters and digits, RFC 3986's unreserved marks, the
-// sub-delimiters that are data within a pair and the query production's
-// extra characters.
+// TestQueryOctetSafe sweeps every possible octet against the literal safe set: ASCII letters and
+// digits, RFC 3986's unreserved marks, the sub-delimiters that are data within a pair and the query
+// production's extra characters.
 func TestQueryOctetSafe(t *testing.T) {
 	const safeSet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
 		"abcdefghijklmnopqrstuvwxyz" +
@@ -29,9 +28,8 @@ func TestQueryOctetSafe(t *testing.T) {
 	}
 }
 
-// TestEscapeQueryComponent pins exact escaping: dialect text passes
-// literally, structural and barred octets escape as uppercase hex and
-// multi-byte UTF-8 escapes octet-wise.
+// TestEscapeQueryComponent pins exact escaping: dialect text passes literally, structural and
+// barred octets escape as uppercase hex and multi-byte UTF-8 escapes octet-wise.
 func TestEscapeQueryComponent(t *testing.T) {
 	testCases := []struct {
 		name  string
@@ -133,10 +131,9 @@ func TestEscapeQueryComponent(t *testing.T) {
 	}
 }
 
-// TestEscapeQueryComponentRoundTripsAnyString proves losslessness: escaped
-// text percent-decodes back to the exact input bytes for any byte sequence,
-// valid UTF-8 or not. url.QueryUnescape is the decoding oracle; like
-// PostgREST's parser it replaces + with a space, which the escaper is immune
+// TestEscapeQueryComponentRoundTripsAnyString proves losslessness: escaped text percent-decodes
+// back to the exact input bytes for any byte sequence, valid UTF-8 or not. url.QueryUnescape is the
+// decoding oracle; like PostgREST's parser it replaces + with a space, which the escaper is immune
 // to because it never emits a literal +.
 func TestEscapeQueryComponentRoundTripsAnyString(t *testing.T) {
 	everyOctet := make([]byte, 0, 256)
@@ -161,9 +158,8 @@ func TestEscapeQueryComponentRoundTripsAnyString(t *testing.T) {
 	}
 }
 
-// TestRawQuery pins the rendering algorithm: pairs join with & in insertion
-// order, keys and values escape independently and no parameters render as
-// the empty string.
+// TestRawQuery pins the rendering algorithm: pairs join with & in insertion order, keys and values
+// escape independently and no parameters render as the empty string.
 func TestRawQuery(t *testing.T) {
 	testCases := []struct {
 		name       string

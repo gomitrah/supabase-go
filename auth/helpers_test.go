@@ -20,10 +20,9 @@ import (
 	"github.com/supabase/supabase-go/core/configuration"
 )
 
-// mockAuthServer stands in for the Auth server, serving the JWK Set discovery
-// endpoint and the user endpoint. Its counters and configurable responses let a
-// test assert which path a call took, and each endpoint records the API
-// version header its latest request carried.
+// mockAuthServer stands in for the Auth server, serving the JWK Set discovery endpoint and the user
+// endpoint. Its counters and configurable responses let a test assert which path a call took, and
+// each endpoint records the API version header its latest request carried.
 type mockAuthServer struct {
 	server *httptest.Server
 
@@ -37,9 +36,8 @@ type mockAuthServer struct {
 	userAPIVersion   string
 }
 
-// newMockAuthServer starts a server publishing the signers' public keys at the
-// discovery endpoint and answering the user endpoint with 200 and an empty
-// user object by default.
+// newMockAuthServer starts a server publishing the signers' public keys at the discovery endpoint
+// and answering the user endpoint with 200 and an empty user object by default.
 func newMockAuthServer(t *testing.T, signers ...testkit.Signer) *mockAuthServer {
 	t.Helper()
 	mock := &mockAuthServer{jwkSetStatus: http.StatusOK, userStatus: http.StatusOK, userBody: "{}"}
@@ -71,8 +69,8 @@ func newMockAuthServer(t *testing.T, signers ...testkit.Signer) *mockAuthServer 
 	return mock
 }
 
-// writeBody writes body to the response. A failed write fails t without
-// stopping the test, so a handler may call it from the server's goroutine.
+// writeBody writes body to the response. A failed write fails t without stopping the test, so a
+// handler may call it from the server's goroutine.
 func writeBody(t *testing.T, writer http.ResponseWriter, body []byte) {
 	t.Helper()
 	if _, err := writer.Write(body); err != nil {
@@ -80,8 +78,7 @@ func writeBody(t *testing.T, writer http.ResponseWriter, body []byte) {
 	}
 }
 
-// client builds an auth client wired to the mock server, configured by
-// options.
+// client builds an auth client wired to the mock server, configured by options.
 func (m *mockAuthServer) client(t *testing.T, options ...configuration.Option) *auth.Client {
 	t.Helper()
 	client, err := auth.New(m.server.URL, "test-anon-key", options...)
@@ -101,24 +98,21 @@ const (
 	verifyPath = "/auth/v1/verify"
 )
 
-// sessionUserID is the id of the one user a sessionServer signs in, the sub
-// of every token it mints and the id in sessionUserDocument.
+// sessionUserID is the id of the one user a sessionServer signs in, the sub of every token it mints
+// and the id in sessionUserDocument.
 const sessionUserID = "33333333-3333-3333-3333-333333333333"
 
-// sessionUserDocument is the user resource a sessionServer serves, carrying
-// nested metadata so a test can prove a profile's independence per call.
+// sessionUserDocument is the user resource a sessionServer serves, carrying nested metadata so a
+// test can prove a profile's independence per call.
 const sessionUserDocument = `{"id":"` + sessionUserID + `","aud":"authenticated","role":"authenticated","email":"ada@example.com","user_metadata":{"display_name":"Ada","tags":{"team":"platform"}},"app_metadata":{"provider":"email"}}`
 
-// answer is one scripted response from a sessionServer. A 200 answer to the
-// token, signup or verify endpoint with no body mints a token response,
-// lifetime overriding the server's default access token lifetime when set,
-// and a 200 answer to the user endpoint with no body serves
-// sessionUserDocument. When hold is set, the response waits until it is
-// closed or the request's context ends, the request having been recorded
-// already, and a request whose context ends first has its connection
-// dropped. retryAfter, when set, is sent as the Retry-After header. When
-// fail is set, the connection is dropped without an answer, the request
-// having been recorded already.
+// answer is one scripted response from a sessionServer. A 200 answer to the token, signup or verify
+// endpoint with no body mints a token response, lifetime overriding the server's default access
+// token lifetime when set, and a 200 answer to the user endpoint with no body serves
+// sessionUserDocument. When hold is set, the response waits until it is closed or the request's
+// context ends, the request having been recorded already, and a request whose context ends first
+// has its connection dropped. retryAfter, when set, is sent as the Retry-After header. When fail is
+// set, the connection is dropped without an answer, the request having been recorded already.
 type answer struct {
 	status     int
 	body       string
@@ -128,13 +122,11 @@ type answer struct {
 	fail       bool
 }
 
-// sessionServer stands in for the Auth server's session endpoints - the
-// token grants, the user resource, logout, sign-up and the one-time code
-// send and verification - minting signed tokens and recording every
-// request. Each endpoint answers from a script of answers consumed in
-// order, the last repeating. It serves over a socket, or in the caller's
-// own goroutine when it has no socket, which is how it serves inside a
-// synctest bubble.
+// sessionServer stands in for the Auth server's session endpoints - the token grants, the user
+// resource, logout, sign-up and the one-time code send and verification - minting signed tokens and
+// recording every request. Each endpoint answers from a script of answers consumed in order, the
+// last repeating. It serves over a socket, or in the caller's own goroutine when it has no socket,
+// which is how it serves inside a synctest bubble.
 type sessionServer struct {
 	mux      *http.ServeMux
 	baseURL  string
@@ -149,9 +141,9 @@ type sessionServer struct {
 	scripts  map[string][]answer
 }
 
-// newSessionServer starts a server over a socket whose tokens live an hour,
-// answering the token, user, signup, otp and verify endpoints with 200 and
-// logout with 204 until a test replaces their scripts.
+// newSessionServer starts a server over a socket whose tokens live an hour, answering the token,
+// user, signup, otp and verify endpoints with 200 and logout with 204 until a test replaces their
+// scripts.
 func newSessionServer(t *testing.T) *sessionServer {
 	t.Helper()
 	server := newSessionHandlers(t)
@@ -161,10 +153,9 @@ func newSessionServer(t *testing.T) *sessionServer {
 	return server
 }
 
-// newInProcessSessionServer builds a server as newSessionServer does but
-// over no socket: its client serves each request in the goroutine that sends
-// it, so a test inside a synctest bubble runs against it on the bubble's
-// clock.
+// newInProcessSessionServer builds a server as newSessionServer does but over no socket: its client
+// serves each request in the goroutine that sends it, so a test inside a synctest bubble runs
+// against it on the bubble's clock.
 func newInProcessSessionServer(t *testing.T) *sessionServer {
 	t.Helper()
 	server := newSessionHandlers(t)
@@ -172,8 +163,7 @@ func newInProcessSessionServer(t *testing.T) *sessionServer {
 	return server
 }
 
-// newSessionHandlers builds the server's handlers and scripts without
-// serving them.
+// newSessionHandlers builds the server's handlers and scripts without serving them.
 func newSessionHandlers(t *testing.T) *sessionServer {
 	t.Helper()
 	server := &sessionServer{
@@ -198,17 +188,15 @@ func newSessionHandlers(t *testing.T) *sessionServer {
 	return server
 }
 
-// mintsSessions holds the paths whose 200 answer with no scripted body is a
-// minted token response.
+// mintsSessions holds the paths whose 200 answer with no scripted body is a minted token response.
 var mintsSessions = map[string]bool{tokenPath: true, signupPath: true, verifyPath: true}
 
-// errConnectionDropped is the failure the in-process transport reports for an
-// answer that drops the connection.
+// errConnectionDropped is the failure the in-process transport reports for an answer that drops the
+// connection.
 var errConnectionDropped = errors.New("connection dropped")
 
-// RoundTrip serves request through the server's handlers in the calling
-// goroutine, reporting errConnectionDropped for an answer that drops the
-// connection.
+// RoundTrip serves request through the server's handlers in the calling goroutine, reporting
+// errConnectionDropped for an answer that drops the connection.
 func (s *sessionServer) RoundTrip(request *http.Request) (response *http.Response, err error) {
 	defer func() {
 		switch recovered := recover(); recovered {
@@ -233,9 +221,8 @@ func (s *sessionServer) RoundTrip(request *http.Request) (response *http.Respons
 	return recorder.Result(), nil
 }
 
-// handle records the request, takes the next scripted answer for its path,
-// waits on the answer's hold and writes it, or drops the connection when the
-// answer says to.
+// handle records the request, takes the next scripted answer for its path, waits on the answer's
+// hold and writes it, or drops the connection when the answer says to.
 func (s *sessionServer) handle(writer http.ResponseWriter, request *http.Request) {
 	requestBody, err := io.ReadAll(request.Body)
 	if err != nil {
@@ -288,9 +275,9 @@ func (s *sessionServer) handle(writer http.ResponseWriter, request *http.Request
 	}
 }
 
-// mint builds a token response whose access token, signed by the server's
-// key, expires lifetime from now, with the refresh token mintedRefreshToken
-// names for its place among the responses minted.
+// mint builds a token response whose access token, signed by the server's key, expires lifetime
+// from now, with the refresh token mintedRefreshToken names for its place among the responses
+// minted.
 func (s *sessionServer) mint(lifetime time.Duration) []byte {
 	expiresAt := time.Now().Add(lifetime)
 	claims := testkit.DefaultClaims()
@@ -313,8 +300,8 @@ func (s *sessionServer) mint(lifetime time.Duration) []byte {
 	return response
 }
 
-// record records request and takes the next scripted answer for its path,
-// the last answer repeating.
+// record records request and takes the next scripted answer for its path, the last answer
+// repeating.
 func (s *sessionServer) record(request recordedRequest) answer {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
@@ -330,8 +317,8 @@ func (s *sessionServer) record(request recordedRequest) answer {
 	return next
 }
 
-// recordMinted records accessToken among the tokens minted and returns the
-// refresh token minted with it.
+// recordMinted records accessToken among the tokens minted and returns the refresh token minted
+// with it.
 func (s *sessionServer) recordMinted(accessToken string) string {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
@@ -339,8 +326,7 @@ func (s *sessionServer) recordMinted(accessToken string) string {
 	return mintedRefreshToken(len(s.minted) - 1)
 }
 
-// script replaces the answers for path, consumed in order with the last
-// repeating.
+// script replaces the answers for path, consumed in order with the last repeating.
 func (s *sessionServer) script(path string, answers ...answer) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
@@ -354,8 +340,8 @@ func (s *sessionServer) mintedTokens() []string {
 	return slices.Clone(s.minted)
 }
 
-// mintedRefreshToken returns the refresh token of the token response a
-// sessionServer minted at index: refresh-1 for the first.
+// mintedRefreshToken returns the refresh token of the token response a sessionServer minted at
+// index: refresh-1 for the first.
 func mintedRefreshToken(index int) string {
 	return fmt.Sprintf("refresh-%d", index+1)
 }
@@ -366,10 +352,9 @@ func reportsNotCleared(err error, store *recordingStore) bool {
 	return errors.Is(err, auth.ErrSessionNotCleared) && errors.Is(err, store.deleteErr)
 }
 
-// assertNotSaved asserts that err reports the failed Save of store as
-// auth.ErrSessionNotSaved wrapping the store's error, that session holds
-// minted token index regardless and that a Persist once the store has
-// recovered saves that state there, the recovery the error documents.
+// assertNotSaved asserts that err reports the failed Save of store as auth.ErrSessionNotSaved
+// wrapping the store's error, that session holds minted token index regardless and that a Persist
+// once the store has recovered saves that state there, the recovery the error documents.
 func assertNotSaved(t *testing.T, server *sessionServer, session *auth.Session, store *recordingStore, err error, index int) {
 	t.Helper()
 	if !errors.Is(err, auth.ErrSessionNotSaved) || !errors.Is(err, store.saveErr) {
@@ -385,10 +370,9 @@ func assertNotSaved(t *testing.T, server *sessionServer, session *auth.Session, 
 	}
 }
 
-// assertHoldsMinted asserts session is live and holds the token response the
-// server minted at index: that access token, the refresh token minted with it
-// and the served user. Reading an access token inside the expiry margin
-// refreshes it first, so the token held must have longer left.
+// assertHoldsMinted asserts session is live and holds the token response the server minted at
+// index: that access token, the refresh token minted with it and the served user. Reading an access
+// token inside the expiry margin refreshes it first, so the token held must have longer left.
 func assertHoldsMinted(t *testing.T, server *sessionServer, session *auth.Session, index int) {
 	t.Helper()
 	minted := server.mintedTokens()
@@ -430,8 +414,8 @@ func (s *sessionServer) requestsTo(path string) []recordedRequest {
 	return matching
 }
 
-// awaitRequests waits until count requests to path have been recorded,
-// failing the test after five seconds.
+// awaitRequests waits until count requests to path have been recorded, failing the test after five
+// seconds.
 func (s *sessionServer) awaitRequests(t *testing.T, path string, count int) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -443,8 +427,8 @@ func (s *sessionServer) awaitRequests(t *testing.T, path string, count int) {
 	}
 }
 
-// client builds an auth client wired to the server, through its socket or,
-// when it has none, through the server's own transport.
+// client builds an auth client wired to the server, through its socket or, when it has none,
+// through the server's own transport.
 func (s *sessionServer) client(t *testing.T, options ...configuration.Option) *auth.Client {
 	t.Helper()
 	if s.server == nil {
@@ -457,8 +441,8 @@ func (s *sessionServer) client(t *testing.T, options ...configuration.Option) *a
 	return client
 }
 
-// signIn signs the server's user in through client with a token that lives
-// lifetime, later refreshes minting tokens that live the server's default.
+// signIn signs the server's user in through client with a token that lives lifetime, later
+// refreshes minting tokens that live the server's default.
 func (s *sessionServer) signIn(t *testing.T, client *auth.Client, lifetime time.Duration) *auth.Session {
 	t.Helper()
 	s.script(tokenPath, answer{status: http.StatusOK, lifetime: lifetime}, answer{status: http.StatusOK})
@@ -469,9 +453,8 @@ func (s *sessionServer) signIn(t *testing.T, client *auth.Client, lifetime time.
 	return result.Session()
 }
 
-// assertRequestShape asserts that server recorded exactly one request to
-// path, sent with method and query, carrying bearer on its Authorization
-// header ("" for none) and a JSON body equal to want.
+// assertRequestShape asserts that server recorded exactly one request to path, sent with method and
+// query, carrying bearer on its Authorization header ("" for none) and a JSON body equal to want.
 func assertRequestShape(t *testing.T, server *sessionServer, method, path, query, bearer string, want map[string]any) {
 	t.Helper()
 	requests := server.requestsTo(path)
@@ -498,8 +481,8 @@ func assertRequestShape(t *testing.T, server *sessionServer, method, path, query
 	}
 }
 
-// recordingStore is an auth.SessionStore in memory that records every write
-// and can fail or hold a Save on demand.
+// recordingStore is an auth.SessionStore in memory that records every write and can fail or hold a
+// Save on demand.
 type recordingStore struct {
 	mutex     sync.Mutex
 	state     []byte
@@ -511,8 +494,8 @@ type recordingStore struct {
 	entered   chan struct{}
 }
 
-// holdNextSave makes the next Save block until the returned release function
-// is called, and returns a channel closed once that Save has started.
+// holdNextSave makes the next Save block until the returned release function is called, and returns
+// a channel closed once that Save has started.
 func (s *recordingStore) holdNextSave() (entered <-chan struct{}, release func()) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
@@ -528,8 +511,8 @@ func (s *recordingStore) Load(_ context.Context) ([]byte, error) {
 	return slices.Clone(s.state), nil
 }
 
-// takeHold returns the hold holdNextSave armed, if any, disarming it so that
-// it applies to one Save alone.
+// takeHold returns the hold holdNextSave armed, if any, disarming it so that it applies to one Save
+// alone.
 func (s *recordingStore) takeHold() (hold, entered chan struct{}) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
@@ -565,8 +548,7 @@ func (s *recordingStore) Delete(_ context.Context) error {
 	return nil
 }
 
-// savedRefreshTokens returns the refresh token of each state the store saved,
-// in order.
+// savedRefreshTokens returns the refresh token of each state the store saved, in order.
 func (s *recordingStore) savedRefreshTokens(t *testing.T) []string {
 	t.Helper()
 	saves := s.savedStates()
@@ -608,8 +590,7 @@ type storedDocument struct {
 	} `json:"user"`
 }
 
-// decodeDocument decodes a stored session document, failing the test when it
-// is not JSON.
+// decodeDocument decodes a stored session document, failing the test when it is not JSON.
 func decodeDocument(t *testing.T, document []byte) storedDocument {
 	t.Helper()
 	var decoded storedDocument
@@ -619,8 +600,7 @@ func decodeDocument(t *testing.T, document []byte) storedDocument {
 	return decoded
 }
 
-// decodeStored decodes the session state store holds, failing the test when
-// it is not JSON.
+// decodeStored decodes the session state store holds, failing the test when it is not JSON.
 func decodeStored(t *testing.T, store *recordingStore) storedDocument {
 	t.Helper()
 	return decodeDocument(t, store.stored())

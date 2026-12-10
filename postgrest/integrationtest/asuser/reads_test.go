@@ -23,8 +23,8 @@ type namedEntity struct {
 	Name string `json:"name"`
 }
 
-// justNamedEntity is used when we have a seeded entity that does not have
-// a column called id and therefore doesn't map to [seededEntity].
+// justNamedEntity is used when we have a seeded entity that does not have a column called id and
+// therefore doesn't map to [seededEntity].
 type justNamedEntity struct {
 	Name string `json:"name"`
 }
@@ -41,10 +41,9 @@ type seededIndexSlice struct {
 	Phonetic      string `json:"phonetic"`
 }
 
-// TestSelectAllColumns proves the read path against real PostgREST: seeded
-// rows decode, the status is 200 and a request without a count preference
-// reports an unknown total as -1, confirming live the Content-Range behavior
-// the unit tests synthesize.
+// TestSelectAllColumns proves the read path against real PostgREST: seeded rows decode, the status
+// is 200 and a request without a count preference reports an unknown total as -1, confirming live
+// the Content-Range behavior the unit tests synthesize.
 func TestSelectAllColumns(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -91,9 +90,9 @@ func TestCollectSingle(t *testing.T) {
 	}
 }
 
-// TestCollectSingleWhenNotAcceptable proves the singular read's refusals
-// against real PostgREST: zero matches and multiple matches each answer 406
-// PGRST116, surfacing as *Error wrapping the sentinel the count stands for.
+// TestCollectSingleWhenNotAcceptable proves the singular read's refusals against real PostgREST:
+// zero matches and multiple matches each answer 406 PGRST116, surfacing as *Error wrapping the
+// sentinel the count stands for.
 func TestCollectSingleWhenNotAcceptable(t *testing.T) {
 	testCases := []struct {
 		name    string
@@ -150,8 +149,8 @@ func TestCollectSingleWhenNotAcceptable(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybe proves the tolerant singular read against real
-// PostgREST: exactly one seeded match decodes alongside true.
+// TestCollectSingleMaybe proves the tolerant singular read against real PostgREST: exactly one
+// seeded match decodes alongside true.
 func TestCollectSingleMaybe(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -172,8 +171,8 @@ func TestCollectSingleMaybe(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybeNoRows proves absence is an ordinary outcome live:
-// no matching row yields false with a successful response and no error.
+// TestCollectSingleMaybeNoRows proves absence is an ordinary outcome live: no matching row yields
+// false with a successful response and no error.
 func TestCollectSingleMaybeNoRows(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -194,9 +193,8 @@ func TestCollectSingleMaybeNoRows(t *testing.T) {
 	testkit.AssertOKResponse(t, response)
 }
 
-// TestCollectSingleMaybeTooManyRows proves the count from Content-Range
-// live: two seeded matches, which the server answers 200 in the plural
-// format, fail with ErrTooManyRows.
+// TestCollectSingleMaybeTooManyRows proves the count from Content-Range live: two seeded matches,
+// which the server answers 200 in the plural format, fail with ErrTooManyRows.
 func TestCollectSingleMaybeTooManyRows(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -220,10 +218,9 @@ func TestCollectSingleMaybeTooManyRows(t *testing.T) {
 	}
 }
 
-// TestCollectAllColumnsWithoutSelect proves the select-less read against
-// real PostgREST: a bare From sends no select parameter and the server's
-// documented default of * answers with every column, populating a field the
-// projection never named.
+// TestCollectAllColumnsWithoutSelect proves the select-less read against real PostgREST: a bare
+// From sends no select parameter and the server's documented default of * answers with every
+// column, populating a field the projection never named.
 func TestCollectAllColumnsWithoutSelect(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -262,8 +259,8 @@ func TestCollectAllColumnsWithoutSelect(t *testing.T) {
 	}
 }
 
-// TestSelectColumnSubset proves the cleaned select list is accepted by the
-// real server and that a narrower row type decodes the projection.
+// TestSelectColumnSubset proves the cleaned select list is accepted by the real server and that a
+// narrower row type decodes the projection.
 func TestSelectColumnSubset(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -292,8 +289,8 @@ func TestSelectColumnSubset(t *testing.T) {
 	}
 }
 
-// TestSelectRenamesColumns proves PostgREST's renaming syntax passes through
-// Select: an alias:column item returns the column under the alias alone.
+// TestSelectRenamesColumns proves PostgREST's renaming syntax passes through Select: an
+// alias:column item returns the column under the alias alone.
 func TestSelectRenamesColumns(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -321,9 +318,9 @@ func TestSelectRenamesColumns(t *testing.T) {
 	}
 }
 
-// TestSelectEmbedsToOneRelationship proves PostgREST's embedding syntax passes
-// through Select: embedding along the players.section foreign key nests each
-// player's section as one object, under the alias the item names.
+// TestSelectEmbedsToOneRelationship proves PostgREST's embedding syntax passes through Select:
+// embedding along the players.section foreign key nests each player's section as one object, under
+// the alias the item names.
 func TestSelectEmbedsToOneRelationship(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -362,9 +359,8 @@ type sectionWithPlayers struct {
 	Players []seededEntity `json:"players"`
 }
 
-// TestSelectEmbedsToManyRelationship proves the reverse direction: embedding
-// players from orchestral_sections nests every player of a section as an
-// array.
+// TestSelectEmbedsToManyRelationship proves the reverse direction: embedding players from
+// orchestral_sections nests every player of a section as an array.
 func TestSelectEmbedsToManyRelationship(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -395,9 +391,9 @@ func TestSelectEmbedsToManyRelationship(t *testing.T) {
 	}
 }
 
-// TestSelectEmbedsWithInnerJoinAndEmbeddedFilter proves the embedded filter
-// route: a filter method given the embed's dotted column path filters the
-// embedded rows, and an !inner embed drops the parent rows left without any.
+// TestSelectEmbedsWithInnerJoinAndEmbeddedFilter proves the embedded filter route: a filter method
+// given the embed's dotted column path filters the embedded rows, and an !inner embed drops the
+// parent rows left without any.
 func TestSelectEmbedsWithInnerJoinAndEmbeddedFilter(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -426,9 +422,8 @@ func TestSelectEmbedsWithInnerJoinAndEmbeddedFilter(t *testing.T) {
 	}
 }
 
-// TestCollectAppliesLimit proves that the [postgrest.Limit] method applies the
-// specified limit when that limit is more than one and that limit is less than
-// the number of rows in the seeded data.
+// TestCollectAppliesLimit proves that the [postgrest.Limit] method applies the specified limit when
+// that limit is more than one and that limit is less than the number of rows in the seeded data.
 func TestCollectAppliesLimit(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -656,10 +651,9 @@ func TestCollectAppliesMultiColumnOrder(t *testing.T) {
 	}
 }
 
-// TestMissingRelationReturnsTypedError proves error parsing against a real
-// PostgREST error response. The stack is version-pinned by the harness, so
-// the exact protocol shape (PGRST205, HTTP 404) is asserted deliberately: a
-// failure here on a pin bump is upstream drift worth reviewing.
+// TestMissingRelationReturnsTypedError proves error parsing against a real PostgREST error
+// response. The stack is version-pinned by the harness, so the exact protocol shape (PGRST205, HTTP
+// 404) is asserted deliberately: a failure here on a pin bump is upstream drift worth reviewing.
 func TestMissingRelationReturnsTypedError(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -720,8 +714,8 @@ func TestDelimitedIdentifierTableNames(t *testing.T) {
 			name:  "embedded ampersand",
 			table: "e&f",
 		},
-		// The SDK sends "." and ".." as %2E and %2E%2E, which reach their
-		// tables only through a gateway that forwards them as written.
+		// The SDK sends "." and ".." as %2E and %2E%2E, which reach their tables only through a
+		// gateway that forwards them as written.
 		{
 			name:  "single dot",
 			table: ".",
@@ -832,10 +826,9 @@ var indexSlices = sync.OnceValue(func() []seededIndexSlice {
 	}
 })
 
-// indexSlice returns the value that is in the sequences table for this
-// id (not zero-based - that is, the first record when ordered ascending
-// is id 1). Tests must use this function to obtain these values rather
-// than directly accessing indexSlices (for risk of mutating by accident).
+// indexSlice returns the value that is in the sequences table for this id (not zero-based - that
+// is, the first record when ordered ascending is id 1). Tests must use this function to obtain
+// these values rather than directly accessing indexSlices (for risk of mutating by accident).
 func indexSlice(id int) seededIndexSlice {
 	return indexSlices()[id-1]
 }

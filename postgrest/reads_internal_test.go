@@ -16,13 +16,12 @@ import (
 	"github.com/supabase/supabase-go/postgrest/internal/respond"
 )
 
-// The tests in this file substitute internal/exchange's RetrySleep seam, so they
-// must not call t.Parallel: parallel tests would race on the variable.
+// The tests in this file substitute internal/exchange's RetrySleep seam, so they must not call
+// t.Parallel: parallel tests would race on the variable.
 
-// stubRetrySleep replaces RetrySleep for the duration of the test with an
-// instantaneous recorder of the delays the exchange asked for. Like the real
-// sleep, the stub reports the context's error, instead of recording, once
-// the context has ended.
+// stubRetrySleep replaces RetrySleep for the duration of the test with an instantaneous recorder of
+// the delays the exchange asked for. Like the real sleep, the stub reports the context's error,
+// instead of recording, once the context has ended.
 func stubRetrySleep(t *testing.T) *[]time.Duration {
 	t.Helper()
 	original := exchange.RetrySleep
@@ -45,10 +44,10 @@ type scriptedResponse struct {
 	body       string
 }
 
-// scriptedServer starts a test server answering each request with the next
-// scripted response, repeating the final one once the script is exhausted.
-// It also returns a recorder of the X-Retry-Count header observed on each
-// request, whose length is therefore the number of requests served.
+// scriptedServer starts a test server answering each request with the next scripted response,
+// repeating the final one once the script is exhausted. It also returns a recorder of the
+// X-Retry-Count header observed on each request, whose length is therefore the number of requests
+// served.
 func scriptedServer(t *testing.T, script ...scriptedResponse) (*httptest.Server, *[]string) {
 	t.Helper()
 	var (
@@ -72,8 +71,7 @@ func scriptedServer(t *testing.T, script ...scriptedResponse) (*httptest.Server,
 	return server, retryCounts
 }
 
-// newRetryTestClient builds a client at the given test server with the given
-// options.
+// newRetryTestClient builds a client at the given test server with the given options.
 func newRetryTestClient(t *testing.T, serverURL string, options ...configuration.Option) *Client {
 	t.Helper()
 	client, err := New(serverURL, "TEST_API_KEY", options...)
@@ -83,9 +81,8 @@ func newRetryTestClient(t *testing.T, serverURL string, options ...configuration
 	return client
 }
 
-// TestCollectRetriesOn520UntilSuccess drives the whole loop: two transient
-// 520s then success, with the exponential delays and the X-Retry-Count
-// tagging observable on the way through.
+// TestCollectRetriesOn520UntilSuccess drives the whole loop: two transient 520s then success, with
+// the exponential delays and the X-Retry-Count tagging observable on the way through.
 func TestCollectRetriesOn520UntilSuccess(t *testing.T) {
 	sleeps := stubRetrySleep(t)
 	server, retryCounts := scriptedServer(
@@ -114,8 +111,8 @@ func TestCollectRetriesOn520UntilSuccess(t *testing.T) {
 	}
 }
 
-// TestCollectRetriesOn503HonoringRetryAfter proves a parseable Retry-After
-// header replaces the computed backoff.
+// TestCollectRetriesOn503HonoringRetryAfter proves a parseable Retry-After header replaces the
+// computed backoff.
 func TestCollectRetriesOn503HonoringRetryAfter(t *testing.T) {
 	sleeps := stubRetrySleep(t)
 	server, retryCounts := scriptedServer(
@@ -140,9 +137,8 @@ func TestCollectRetriesOn503HonoringRetryAfter(t *testing.T) {
 	}
 }
 
-// TestCollectRetriesOn503WithZeroRetryAfter proves a Retry-After of zero
-// seconds, the header PostgREST sends with every 503, leaves the computed
-// backoff in place.
+// TestCollectRetriesOn503WithZeroRetryAfter proves a Retry-After of zero seconds, the header
+// PostgREST sends with every 503, leaves the computed backoff in place.
 func TestCollectRetriesOn503WithZeroRetryAfter(t *testing.T) {
 	sleeps := stubRetrySleep(t)
 	server, retryCounts := scriptedServer(
@@ -170,9 +166,9 @@ func TestCollectRetriesOn503WithZeroRetryAfter(t *testing.T) {
 	}
 }
 
-// TestCollectStopsAfterMaximumRetries proves the loop gives up: a server
-// that never recovers sees the initial attempt plus MaximumRetries re-sends,
-// and the final failure surfaces as the typed PostgREST error.
+// TestCollectStopsAfterMaximumRetries proves the loop gives up: a server that never recovers sees
+// the initial attempt plus MaximumRetries re-sends, and the final failure surfaces as the typed
+// PostgREST error.
 func TestCollectStopsAfterMaximumRetries(t *testing.T) {
 	sleeps := stubRetrySleep(t)
 	server, retryCounts := scriptedServer(t, scriptedResponse{status: 520})
@@ -197,8 +193,7 @@ func TestCollectStopsAfterMaximumRetries(t *testing.T) {
 	}
 }
 
-// TestCollectDoesNotRetryNonRetryableStatus proves a non-transient failure
-// is never re-sent.
+// TestCollectDoesNotRetryNonRetryableStatus proves a non-transient failure is never re-sent.
 func TestCollectDoesNotRetryNonRetryableStatus(t *testing.T) {
 	sleeps := stubRetrySleep(t)
 	server, retryCounts := scriptedServer(t, scriptedResponse{
@@ -219,8 +214,8 @@ func TestCollectDoesNotRetryNonRetryableStatus(t *testing.T) {
 	}
 }
 
-// faultyTransport fails a fixed number of round trips before delegating to
-// the default transport, simulating a transiently unreachable server.
+// faultyTransport fails a fixed number of round trips before delegating to the default transport,
+// simulating a transiently unreachable server.
 type faultyTransport struct {
 	remainingFailures int
 }
@@ -233,9 +228,8 @@ func (f *faultyTransport) RoundTrip(request *http.Request) (*http.Response, erro
 	return http.DefaultTransport.RoundTrip(request)
 }
 
-// TestCollectRetriesTransportError proves transport-level failures retry
-// without any server response to script: two failed round trips, then the
-// request reaches the server and succeeds.
+// TestCollectRetriesTransportError proves transport-level failures retry without any server
+// response to script: two failed round trips, then the request reaches the server and succeeds.
 func TestCollectRetriesTransportError(t *testing.T) {
 	sleeps := stubRetrySleep(t)
 	server, retryCounts := scriptedServer(t, scriptedResponse{status: http.StatusOK, body: "[]"})
@@ -258,8 +252,8 @@ func TestCollectRetriesTransportError(t *testing.T) {
 	}
 }
 
-// TestCollectDoesNotRetryWhenDisabledByClient proves the construction-time
-// switch: with WithRetry(false) a transient failure surfaces immediately.
+// TestCollectDoesNotRetryWhenDisabledByClient proves the construction-time switch: with
+// WithRetry(false) a transient failure surfaces immediately.
 func TestCollectDoesNotRetryWhenDisabledByClient(t *testing.T) {
 	sleeps := stubRetrySleep(t)
 	server, retryCounts := scriptedServer(t, scriptedResponse{status: 520})
@@ -277,10 +271,9 @@ func TestCollectDoesNotRetryWhenDisabledByClient(t *testing.T) {
 	}
 }
 
-// TestCollectPerReadRetryOverridesClient proves the per-call WithRetry
-// option wins over the client default in both directions and applies to
-// that call alone - the same client and query without the option follow
-// the client default again.
+// TestCollectPerReadRetryOverridesClient proves the per-call WithRetry option wins over the client
+// default in both directions and applies to that call alone - the same client and query without the
+// option follow the client default again.
 func TestCollectPerReadRetryOverridesClient(t *testing.T) {
 	t.Run("opts a retrying client out", func(t *testing.T) {
 		stubRetrySleep(t)
@@ -295,8 +288,7 @@ func TestCollectPerReadRetryOverridesClient(t *testing.T) {
 			t.Errorf("requests with WithRetry(false) = %d, want 1", got)
 		}
 
-		// The override was scoped to that call: the same read without the
-		// option retries in full.
+		// The override was scoped to that call: the same read without the option retries in full.
 		if _, _, err := Collect(t.Context(), client, query); err == nil {
 			t.Fatal("Collect succeeded, want an error")
 		}
@@ -318,8 +310,8 @@ func TestCollectPerReadRetryOverridesClient(t *testing.T) {
 			t.Errorf("requests with WithRetry(true) = %d, want %d", got, 1+exchange.MaximumRetries)
 		}
 
-		// The override was scoped to that call: the same read without the
-		// option sends exactly once.
+		// The override was scoped to that call: the same read without the option sends exactly
+		// once.
 		if _, _, err := Collect(t.Context(), client, query); err == nil {
 			t.Fatal("Collect succeeded, want an error")
 		}
@@ -329,11 +321,10 @@ func TestCollectPerReadRetryOverridesClient(t *testing.T) {
 	})
 }
 
-// TestCollectAbandonsRetryWhenContextEnds proves the caller's context is the
-// stop authority: once it is canceled no retry begins. The cancellation
-// races the in-flight response, so the first attempt may fail as a transport
-// error or deliver its 520 - both paths must stop retrying and surface the
-// cancellation.
+// TestCollectAbandonsRetryWhenContextEnds proves the caller's context is the stop authority: once
+// it is canceled no retry begins. The cancellation races the in-flight response, so the first
+// attempt may fail as a transport error or deliver its 520 - both paths must stop retrying and
+// surface the cancellation.
 func TestCollectAbandonsRetryWhenContextEnds(t *testing.T) {
 	stubRetrySleep(t)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -364,9 +355,9 @@ func TestCollectAbandonsRetryWhenContextEnds(t *testing.T) {
 	}
 }
 
-// TestWritesAreNeverRetried proves no write is ever re-sent, even with retries
-// forced on: an insert, update, delete or upsert answered with a transient 503
-// sees exactly one attempt, because only GET and HEAD are retryable.
+// TestWritesAreNeverRetried proves no write is ever re-sent, even with retries forced on: an
+// insert, update, delete or upsert answered with a transient 503 sees exactly one attempt, because
+// only GET and HEAD are retryable.
 func TestWritesAreNeverRetried(t *testing.T) {
 	testCases := []struct {
 		name     string
@@ -393,14 +384,13 @@ func TestWritesAreNeverRetried(t *testing.T) {
 	}
 }
 
-// The access-token resolution and renewal tests share the RetrySleep stub, so
-// like the rest of this file they must not call t.Parallel.
+// The access-token resolution and renewal tests share the RetrySleep stub, so like the rest of this
+// file they must not call t.Parallel.
 
-// recordingScriptedServer starts a test server answering each request with the
-// next scripted response (repeating the last once the script is exhausted) and
-// recording a clone of each request's headers. The recorder's length is the
-// number of requests served, and each entry carries the Authorization and
-// X-Retry-Count the request arrived with.
+// recordingScriptedServer starts a test server answering each request with the next scripted
+// response (repeating the last once the script is exhausted) and recording a clone of each
+// request's headers. The recorder's length is the number of requests served, and each entry carries
+// the Authorization and X-Retry-Count the request arrived with.
 func recordingScriptedServer(t *testing.T, script ...scriptedResponse) (*httptest.Server, *[]http.Header) {
 	t.Helper()
 	var (
@@ -424,10 +414,9 @@ func recordingScriptedServer(t *testing.T, script ...scriptedResponse) (*httptes
 	return server, headers
 }
 
-// countingProvider returns a provider vending tokens[i] on its i-th call
-// (repeating the last once exhausted) alongside a pointer to its invocation
-// count. send calls the provider on the test's own goroutine, so the count
-// is read safely once Collect has returned.
+// countingProvider returns a provider vending tokens[i] on its i-th call (repeating the last once
+// exhausted) alongside a pointer to its invocation count. send calls the provider on the test's own
+// goroutine, so the count is read safely once Collect has returned.
 func countingProvider(tokens ...string) (configuration.AccessTokenProvider, *int) {
 	calls := 0
 	provider := func(context.Context) (string, error) {
@@ -438,17 +427,16 @@ func countingProvider(tokens ...string) (configuration.AccessTokenProvider, *int
 	return provider, &calls
 }
 
-// unauthorized is the scripted 401 a PostgREST token rejection takes (PGRST301,
-// a JWT that could not be decoded or validated).
+// unauthorized is the scripted 401 a PostgREST token rejection takes (PGRST301, a JWT that could
+// not be decoded or validated).
 var unauthorized = scriptedResponse{
 	status: http.StatusUnauthorized,
 	body:   `{"message":"Provided JWT couldn't be decoded or it is invalid","code":"PGRST301"}`,
 }
 
-// TestExecuteRetryReusesResolvedAccessToken proves a transient retry reuses the
-// resolved token rather than re-asking the provider: a 503 then 200 sees the
-// provider called once and both attempts carrying the identical bearer token,
-// the second tagged as a retry.
+// TestExecuteRetryReusesResolvedAccessToken proves a transient retry reuses the resolved token
+// rather than re-asking the provider: a 503 then 200 sees the provider called once and both
+// attempts carrying the identical bearer token, the second tagged as a retry.
 func TestExecuteRetryReusesResolvedAccessToken(t *testing.T) {
 	stubRetrySleep(t)
 	server, headers := recordingScriptedServer(
@@ -480,10 +468,9 @@ func TestExecuteRetryReusesResolvedAccessToken(t *testing.T) {
 	}
 }
 
-// TestExecuteRenewsAccessTokenAfterRejection proves a 401 re-asks the provider
-// and re-sends the renewed token at once: a 401 then 200 sees the provider
-// called twice, the second request carrying the fresh token and a retry tag,
-// and no backoff along the way.
+// TestExecuteRenewsAccessTokenAfterRejection proves a 401 re-asks the provider and re-sends the
+// renewed token at once: a 401 then 200 sees the provider called twice, the second request carrying
+// the fresh token and a retry tag, and no backoff along the way.
 func TestExecuteRenewsAccessTokenAfterRejection(t *testing.T) {
 	sleeps := stubRetrySleep(t)
 	server, headers := recordingScriptedServer(
@@ -522,9 +509,9 @@ func TestExecuteRenewsAccessTokenAfterRejection(t *testing.T) {
 	}
 }
 
-// TestExecuteRenewalAppliesToMutations proves renewal is exempt from the
-// GET/HEAD gate that bounds transient retries: an Insert (POST) answered 401
-// then 201 renews and succeeds, because a 401 precedes statement execution.
+// TestExecuteRenewalAppliesToMutations proves renewal is exempt from the GET/HEAD gate that bounds
+// transient retries: an Insert (POST) answered 401 then 201 renews and succeeds, because a 401
+// precedes statement execution.
 func TestExecuteRenewalAppliesToMutations(t *testing.T) {
 	stubRetrySleep(t)
 	server, headers := recordingScriptedServer(
@@ -554,9 +541,8 @@ func TestExecuteRenewalAppliesToMutations(t *testing.T) {
 	}
 }
 
-// TestExecuteRenewalIgnoresRetryToggle proves the retry toggle governs only
-// transient re-sends: with retries disabled a 401 still renews, while a 503
-// surfaces at once.
+// TestExecuteRenewalIgnoresRetryToggle proves the retry toggle governs only transient re-sends:
+// with retries disabled a 401 still renews, while a 503 surfaces at once.
 func TestExecuteRenewalIgnoresRetryToggle(t *testing.T) {
 	t.Run("a 401 still renews with retries disabled", func(t *testing.T) {
 		stubRetrySleep(t)
@@ -604,10 +590,9 @@ func TestExecuteRenewalIgnoresRetryToggle(t *testing.T) {
 	})
 }
 
-// TestExecuteRenewalBudgetExhausted proves renewal shares the per-call cap: a
-// server that always answers 401 sees the initial send plus MaximumRetries
-// renewals, each bearing a distinct token, then the 401 surfaces with no
-// backoff along the way.
+// TestExecuteRenewalBudgetExhausted proves renewal shares the per-call cap: a server that always
+// answers 401 sees the initial send plus MaximumRetries renewals, each bearing a distinct token,
+// then the 401 surfaces with no backoff along the way.
 func TestExecuteRenewalBudgetExhausted(t *testing.T) {
 	sleeps := stubRetrySleep(t)
 	server, headers := recordingScriptedServer(t, unauthorized)
@@ -639,10 +624,9 @@ func TestExecuteRenewalBudgetExhausted(t *testing.T) {
 	}
 }
 
-// TestExecuteRenewalReSendsUnchangedToken proves no token comparison guards the
-// re-send: a constant provider answered 401 then 200 for the byte-identical
-// token still recovers, so clock-skew and signing-key-rotation windows are not
-// mistaken for a dead credential.
+// TestExecuteRenewalReSendsUnchangedToken proves no token comparison guards the re-send: a constant
+// provider answered 401 then 200 for the byte-identical token still recovers, so clock-skew and
+// signing-key-rotation windows are not mistaken for a dead credential.
 func TestExecuteRenewalReSendsUnchangedToken(t *testing.T) {
 	stubRetrySleep(t)
 	server, headers := recordingScriptedServer(
@@ -670,9 +654,8 @@ func TestExecuteRenewalReSendsUnchangedToken(t *testing.T) {
 	}
 }
 
-// TestExecuteRenewalProviderFailureFailsCall proves a failing renewal ends the
-// call: an error is wrapped and matchable, an empty token surfaces
-// ErrMissingAccessToken, and neither re-sends.
+// TestExecuteRenewalProviderFailureFailsCall proves a failing renewal ends the call: an error is
+// wrapped and matchable, an empty token surfaces ErrMissingAccessToken, and neither re-sends.
 func TestExecuteRenewalProviderFailureFailsCall(t *testing.T) {
 	t.Run("a renewal error fails the call wrapped", func(t *testing.T) {
 		stubRetrySleep(t)
@@ -723,10 +706,10 @@ func TestExecuteRenewalProviderFailureFailsCall(t *testing.T) {
 	})
 }
 
-// TestExecuteSharedBudgetAcrossTransientAndRenewal proves transient retries and
-// renewals draw on one per-call budget: a GET answered 503, 401, 503, 401 sends
-// four requests total, re-asks the provider once (the renewal made while budget
-// remained), backs off only for the two 503s and surfaces the final 401.
+// TestExecuteSharedBudgetAcrossTransientAndRenewal proves transient retries and renewals draw on
+// one per-call budget: a GET answered 503, 401, 503, 401 sends four requests total, re-asks the
+// provider once (the renewal made while budget remained), backs off only for the two 503s and
+// surfaces the final 401.
 func TestExecuteSharedBudgetAcrossTransientAndRenewal(t *testing.T) {
 	sleeps := stubRetrySleep(t)
 	server, headers := recordingScriptedServer(
@@ -762,9 +745,8 @@ func TestExecuteSharedBudgetAcrossTransientAndRenewal(t *testing.T) {
 	}
 }
 
-// TestExecuteNoRenewalWithoutProvider proves the renewal branch needs a
-// provider-resolved token on the wire: a base client answered 401 sends exactly
-// one request and surfaces the error directly.
+// TestExecuteNoRenewalWithoutProvider proves the renewal branch needs a provider-resolved token on
+// the wire: a base client answered 401 sends exactly one request and surfaces the error directly.
 func TestExecuteNoRenewalWithoutProvider(t *testing.T) {
 	stubRetrySleep(t)
 	server, headers := recordingScriptedServer(t, scriptedResponse{

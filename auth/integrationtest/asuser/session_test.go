@@ -48,8 +48,8 @@ func signIn(t *testing.T, client *auth.Client, user testkit.User) *auth.Session 
 	return result.Session()
 }
 
-// assertHonored asserts the server honors the session accessToken belongs to:
-// GetUser answers with the user whose id is userID.
+// assertHonored asserts the server honors the session accessToken belongs to: GetUser answers with
+// the user whose id is userID.
 func assertHonored(t *testing.T, client *auth.Client, accessToken, userID string) {
 	t.Helper()
 	result, err := client.GetUser(t.Context(), accessToken)
@@ -58,17 +58,17 @@ func assertHonored(t *testing.T, client *auth.Client, accessToken, userID string
 	}
 }
 
-// assertRevoked asserts the server has revoked the session accessToken
-// belongs to: GetUser answers 403 session_not_found.
+// assertRevoked asserts the server has revoked the session accessToken belongs to: GetUser answers
+// 403 session_not_found.
 func assertRevoked(t *testing.T, client *auth.Client, accessToken string) {
 	t.Helper()
 	result, err := client.GetUser(t.Context(), accessToken)
 	assertServerError(t, result, err, http.StatusForbidden, "session_not_found")
 }
 
-// TestSignInWithPasswordByEmail signs a real user in and proves the session
-// carries the served profile and a new session's tokens, the access token
-// verifying locally. A wrong password is answered with invalid_credentials.
+// TestSignInWithPasswordByEmail signs a real user in and proves the session carries the served
+// profile and a new session's tokens, the access token verifying locally. A wrong password is
+// answered with invalid_credentials.
 func TestSignInWithPasswordByEmail(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	client := newAuthClient(t)
@@ -113,9 +113,9 @@ func TestSignInWithPasswordByEmail(t *testing.T) {
 	})
 }
 
-// TestSessionFromTokens adopts a signed-up user's tokens, refreshes them within
-// the same server session and proves the server still honors the pair it
-// rotated away from, as the parent of the active token.
+// TestSessionFromTokens adopts a signed-up user's tokens, refreshes them within the same server
+// session and proves the server still honors the pair it rotated away from, as the parent of the
+// active token.
 func TestSessionFromTokens(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	user := testkit.SignUpUser(t, projectURL, apiKey)
@@ -160,8 +160,8 @@ func TestSessionFromTokens(t *testing.T) {
 		t.Errorf("the rotated token names (sub %q, session %q), want (%q, %q): the adopted session renewed", rotated.Subject(), rotated.SessionID(), user.ID, adopted.SessionID())
 	}
 
-	// The pair the refresh rotated away from is still adopted: the server
-	// answers the parent of its active refresh token with that active token.
+	// The pair the refresh rotated away from is still adopted: the server answers the parent of its
+	// active refresh token with that active token.
 	adoptedAgain, err := client.SessionFromTokens(t.Context(), user.AccessToken, user.RefreshToken)
 	if err != nil {
 		t.Fatalf("SessionFromTokens with the rotated-away pair: %v", err)
@@ -175,9 +175,8 @@ func TestSessionFromTokens(t *testing.T) {
 	}
 }
 
-// TestSignOutRevokes proves a bare SignOut revokes on the server and ends the
-// session, and that WithOthersScope from a second session revokes the first
-// while leaving its own tokens working.
+// TestSignOutRevokes proves a bare SignOut revokes on the server and ends the session, and that
+// WithOthersScope from a second session revokes the first while leaving its own tokens working.
 func TestSignOutRevokes(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	client := newAuthClient(t)
@@ -227,8 +226,8 @@ func TestSignOutRevokes(t *testing.T) {
 			t.Errorf("the second session's AccessToken() = (%q, %v), want its own token unchanged", keptAccessToken, err)
 		}
 
-		// The first Session learns of the revocation from its next refresh,
-		// rejected for good, while its unexpired tokens stay in place.
+		// The first Session learns of the revocation from its next refresh, rejected for good,
+		// while its unexpired tokens stay in place.
 		refreshed, err := first.Refresh(t.Context())
 		var serverError *auth.Error
 		if refreshed != nil || !errors.As(err, &serverError) || serverError.HTTPStatus != http.StatusBadRequest || errors.Is(err, auth.ErrSessionExpired) {
@@ -247,9 +246,9 @@ func TestSignOutRevokes(t *testing.T) {
 	})
 }
 
-// TestSessionFromStoreRoundTrip persists a session, restores it in a fresh
-// client, finds the restored session's refresh written back to the store and
-// finds the store cleared once the session has signed out.
+// TestSessionFromStoreRoundTrip persists a session, restores it in a fresh client, finds the
+// restored session's refresh written back to the store and finds the store cleared once the session
+// has signed out.
 func TestSessionFromStoreRoundTrip(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	user := testkit.SignUpUser(t, projectURL, apiKey)
@@ -301,10 +300,9 @@ func TestSessionFromStoreRoundTrip(t *testing.T) {
 	}
 }
 
-// TestConcurrentReadersShareOneRefresh refreshes one session from twenty
-// goroutines at once and proves they share refreshes rather than race them:
-// every call succeeds, with no 409 from the server's concurrency guard, and
-// the session ends up holding rotated tokens that verify.
+// TestConcurrentReadersShareOneRefresh refreshes one session from twenty goroutines at once and
+// proves they share refreshes rather than race them: every call succeeds, with no 409 from the
+// server's concurrency guard, and the session ends up holding rotated tokens that verify.
 func TestConcurrentReadersShareOneRefresh(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	user := testkit.SignUpUser(t, projectURL, apiKey)

@@ -9,9 +9,9 @@ import (
 	"github.com/supabase/supabase-go/postgrest"
 )
 
-// repertoirePiece maps the row type of the public.repertoire table.
-// The id and difficulty tags carry omitzero so an insert that names neither
-// lets the server assign the identity and apply the difficulty default.
+// repertoirePiece maps the row type of the public.repertoire table. The id and difficulty tags
+// carry omitzero so an insert that names neither lets the server assign the identity and apply the
+// difficulty default.
 type repertoirePiece struct {
 	ID         int    `json:"id,omitzero"`
 	Title      string `json:"title"`
@@ -19,16 +19,15 @@ type repertoirePiece struct {
 	Difficulty int    `json:"difficulty,omitzero"`
 }
 
-// suggestion maps the row type of the public.suggestion_box table, whose id
-// is an ordinary primary key the caller supplies.
+// suggestion maps the row type of the public.suggestion_box table, whose id is an ordinary primary
+// key the caller supplies.
 type suggestion struct {
 	ID         int    `json:"id"`
 	Suggestion string `json:"suggestion"`
 }
 
-// product maps the row type of the public.products table: a natural primary
-// key (sku) plus a secondary unique column (barcode), which omitzero leaves
-// out when a test does not set it.
+// product maps the row type of the public.products table: a natural primary key (sku) plus a
+// secondary unique column (barcode), which omitzero leaves out when a test does not set it.
 type product struct {
 	SKU     string `json:"sku"`
 	Barcode string `json:"barcode,omitzero"`
@@ -36,9 +35,9 @@ type product struct {
 	Price   int    `json:"price"`
 }
 
-// TestInsertMinimalReturnsNoRepresentation proves an Execute insert against
-// real PostgREST: the write applies with a 201 and no body, and a follow-up
-// read finds the row with its server-assigned id and the defaulted difficulty.
+// TestInsertMinimalReturnsNoRepresentation proves an Execute insert against real PostgREST: the
+// write applies with a 201 and no body, and a follow-up read finds the row with its server-assigned
+// id and the defaulted difficulty.
 func TestInsertMinimalReturnsNoRepresentation(t *testing.T) {
 	client := newIntegrationClient(t)
 	title := "Minimal insert returns no representation"
@@ -74,10 +73,9 @@ func TestInsertMinimalReturnsNoRepresentation(t *testing.T) {
 	}
 }
 
-// TestInsertReturningRepresentation proves the issue's headline capability
-// against real PostgREST: a plain Collect over an insert returns exactly the
-// created row, carrying the server-assigned id and the defaulted difficulty -
-// exact fields, not merely a status.
+// TestInsertReturningRepresentation proves the issue's headline capability against real PostgREST:
+// a plain Collect over an insert returns exactly the created row, carrying the server-assigned id
+// and the defaulted difficulty - exact fields, not merely a status.
 func TestInsertReturningRepresentation(t *testing.T) {
 	client := newIntegrationClient(t)
 	title := "Insert returning representation"
@@ -108,11 +106,10 @@ func TestInsertReturningRepresentation(t *testing.T) {
 	}
 }
 
-// TestInsertBulkReturningAll proves a bulk insert returns every created row,
-// in insertion order, with server-assigned identities. Every row names the
-// same columns on purpose: a bulk insert must send a uniform key set, and
-// omitzero would drop a zero-valued field from some rows but not others - the
-// ragged batch the server rejects in TestInsertNonUniformBulkKeysRejected.
+// TestInsertBulkReturningAll proves a bulk insert returns every created row, in insertion order,
+// with server-assigned identities. Every row names the same columns on purpose: a bulk insert must
+// send a uniform key set, and omitzero would drop a zero-valued field from some rows but not
+// others - the ragged batch the server rejects in TestInsertNonUniformBulkKeysRejected.
 func TestInsertBulkReturningAll(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -147,10 +144,9 @@ func TestInsertBulkReturningAll(t *testing.T) {
 	}
 }
 
-// TestInsertProjectedRepresentation proves Returning narrows the representation
-// against real PostgREST: with Returning("title") the created row comes back
-// carrying only its title, so the difficulty the server defaulted to 3 never
-// crosses the wire and decodes as zero.
+// TestInsertProjectedRepresentation proves Returning narrows the representation against real
+// PostgREST: with Returning("title") the created row comes back carrying only its title, so the
+// difficulty the server defaulted to 3 never crosses the wire and decodes as zero.
 func TestInsertProjectedRepresentation(t *testing.T) {
 	client := newIntegrationClient(t)
 	title := "Projected representation"
@@ -181,9 +177,9 @@ func TestInsertProjectedRepresentation(t *testing.T) {
 	}
 }
 
-// TestInsertReturningSingleRow proves CollectSingle over a one-row insert
-// against real PostgREST: the singular media type rides the POST and the lone
-// created row decodes directly, no array wrapper involved.
+// TestInsertReturningSingleRow proves CollectSingle over a one-row insert against real PostgREST:
+// the singular media type rides the POST and the lone created row decodes directly, no array
+// wrapper involved.
 func TestInsertReturningSingleRow(t *testing.T) {
 	client := newIntegrationClient(t)
 	title := "Insert returning single row"
@@ -204,10 +200,10 @@ func TestInsertReturningSingleRow(t *testing.T) {
 	}
 }
 
-// TestInsertWithoutSelectPermission proves the documented RLS trap against real
-// PostgREST as purely an execution-layer difference: the same builder fails
-// through Collect, which asks for a representation the anon role may not SELECT
-// (42501, rolling back), yet succeeds through Execute, which asks for no rows.
+// TestInsertWithoutSelectPermission proves the documented RLS trap against real PostgREST as purely
+// an execution-layer difference: the same builder fails through Collect, which asks for a
+// representation the anon role may not SELECT (42501, rolling back), yet succeeds through Execute,
+// which asks for no rows.
 func TestInsertWithoutSelectPermission(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -233,9 +229,9 @@ func TestInsertWithoutSelectPermission(t *testing.T) {
 	}
 }
 
-// TestInsertNonUniformBulkKeysRejected proves the server rules on a ragged
-// batch: bulk rows whose keys differ are rejected with PGRST102, the SDK
-// sending them verbatim rather than computing a client-side column union.
+// TestInsertNonUniformBulkKeysRejected proves the server rules on a ragged batch: bulk rows whose
+// keys differ are rejected with PGRST102, the SDK sending them verbatim rather than computing a
+// client-side column union.
 func TestInsertNonUniformBulkKeysRejected(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -259,9 +255,9 @@ func TestInsertNonUniformBulkKeysRejected(t *testing.T) {
 	}
 }
 
-// TestInsertDuplicateKeyConflict proves a unique-constraint violation surfaces
-// as a typed error against real PostgREST: a second insert of a title already
-// present fails with 23505 and a populated Details naming the conflict.
+// TestInsertDuplicateKeyConflict proves a unique-constraint violation surfaces as a typed error
+// against real PostgREST: a second insert of a title already present fails with 23505 and a
+// populated Details naming the conflict.
 func TestInsertDuplicateKeyConflict(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -285,9 +281,9 @@ func TestInsertDuplicateKeyConflict(t *testing.T) {
 	}
 }
 
-// TestUpdateFilteredRowReturningRepresentation proves a filtered update through
-// Collect against real PostgREST: after seeding a row, an update behind an Eq
-// filter returns exactly the affected row carrying the changed column, at 200.
+// TestUpdateFilteredRowReturningRepresentation proves a filtered update through Collect against
+// real PostgREST: after seeding a row, an update behind an Eq filter returns exactly the affected
+// row carrying the changed column, at 200.
 func TestUpdateFilteredRowReturningRepresentation(t *testing.T) {
 	client := newIntegrationClient(t)
 	title := "Update filtered row returning representation"
@@ -323,9 +319,9 @@ func TestUpdateFilteredRowReturningRepresentation(t *testing.T) {
 	}
 }
 
-// TestUpdateClearsColumnWithExplicitNull proves the map[string]any null contract
-// against real PostgREST: a key carrying nil clears its column to SQL null,
-// which a pointer field in the returned representation decodes as nil.
+// TestUpdateClearsColumnWithExplicitNull proves the map[string]any null contract against real
+// PostgREST: a key carrying nil clears its column to SQL null, which a pointer field in the
+// returned representation decodes as nil.
 func TestUpdateClearsColumnWithExplicitNull(t *testing.T) {
 	client := newIntegrationClient(t)
 	title := "Update clears column with explicit null"
@@ -359,8 +355,8 @@ func TestUpdateClearsColumnWithExplicitNull(t *testing.T) {
 	}
 }
 
-// TestUpdateMinimal proves an Execute update against real PostgREST: the change
-// applies with a 204 and no body, and a follow-up read sees the new value.
+// TestUpdateMinimal proves an Execute update against real PostgREST: the change applies with a 204
+// and no body, and a follow-up read sees the new value.
 func TestUpdateMinimal(t *testing.T) {
 	client := newIntegrationClient(t)
 	title := "Update minimal"
@@ -402,9 +398,8 @@ func TestUpdateMinimal(t *testing.T) {
 	}
 }
 
-// TestUpdateMatchingNoRows proves an update whose filter matches nothing is an
-// ordinary empty result against real PostgREST: Collect returns an empty slice
-// at 200, not an error.
+// TestUpdateMatchingNoRows proves an update whose filter matches nothing is an ordinary empty
+// result against real PostgREST: Collect returns an empty slice at 200, not an error.
 func TestUpdateMatchingNoRows(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -427,9 +422,9 @@ func TestUpdateMatchingNoRows(t *testing.T) {
 	}
 }
 
-// TestDeleteFilteredRowMinimal proves an Execute delete against real PostgREST:
-// after seeding a row, a delete behind an Eq filter applies with a 204 and no
-// body, and a follow-up read no longer finds the row.
+// TestDeleteFilteredRowMinimal proves an Execute delete against real PostgREST: after seeding a
+// row, a delete behind an Eq filter applies with a 204 and no body, and a follow-up read no longer
+// finds the row.
 func TestDeleteFilteredRowMinimal(t *testing.T) {
 	client := newIntegrationClient(t)
 	title := "Delete filtered row minimal"
@@ -468,9 +463,9 @@ func TestDeleteFilteredRowMinimal(t *testing.T) {
 	}
 }
 
-// TestDeleteReturningDeletedRows proves a filtered delete through Collect against
-// real PostgREST: after seeding a row, a delete behind an Eq filter returns
-// exactly the removed row carrying its columns, at 200.
+// TestDeleteReturningDeletedRows proves a filtered delete through Collect against real PostgREST:
+// after seeding a row, a delete behind an Eq filter returns exactly the removed row carrying its
+// columns, at 200.
 func TestDeleteReturningDeletedRows(t *testing.T) {
 	client := newIntegrationClient(t)
 	title := "Delete returning deleted rows"
@@ -503,9 +498,9 @@ func TestDeleteReturningDeletedRows(t *testing.T) {
 	}
 }
 
-// TestUpsertInsertsThenMergesOnPrimaryKey proves an upsert against real
-// PostgREST: the first call creates a row and the second, colliding on the
-// primary key, merges the new price over it rather than failing or appending.
+// TestUpsertInsertsThenMergesOnPrimaryKey proves an upsert against real PostgREST: the first call
+// creates a row and the second, colliding on the primary key, merges the new price over it rather
+// than failing or appending.
 func TestUpsertInsertsThenMergesOnPrimaryKey(t *testing.T) {
 	client := newIntegrationClient(t)
 	sku := "UPSERT-MERGE-PK"
@@ -547,8 +542,8 @@ func TestUpsertInsertsThenMergesOnPrimaryKey(t *testing.T) {
 	}
 }
 
-// TestUpsertIgnoreDuplicatesKeepsExistingRow proves ignore-duplicates leaves a
-// colliding row exactly as it was: the second upsert's new price never lands.
+// TestUpsertIgnoreDuplicatesKeepsExistingRow proves ignore-duplicates leaves a colliding row
+// exactly as it was: the second upsert's new price never lands.
 func TestUpsertIgnoreDuplicatesKeepsExistingRow(t *testing.T) {
 	client := newIntegrationClient(t)
 	sku := "UPSERT-IGNORE-PK"
@@ -586,9 +581,9 @@ func TestUpsertIgnoreDuplicatesKeepsExistingRow(t *testing.T) {
 	}
 }
 
-// TestUpsertOnConflictUniqueColumn proves OnConflict judges collisions on the
-// named unique column rather than the primary key: a differing sku but a
-// matching barcode merges the existing row instead of appending a new one.
+// TestUpsertOnConflictUniqueColumn proves OnConflict judges collisions on the named unique column
+// rather than the primary key: a differing sku but a matching barcode merges the existing row
+// instead of appending a new one.
 func TestUpsertOnConflictUniqueColumn(t *testing.T) {
 	client := newIntegrationClient(t)
 	barcode := "BARCODE-UPSERT-001"
@@ -629,10 +624,9 @@ func TestUpsertOnConflictUniqueColumn(t *testing.T) {
 	}
 }
 
-// TestUpsertWithoutSelectPermission proves the documented privilege trap: a
-// merge upsert issues ON CONFLICT DO UPDATE, which needs select rights to read
-// the colliding row, so it fails 42501 against the insert-only suggestion_box
-// even though Execute requests no representation.
+// TestUpsertWithoutSelectPermission proves the documented privilege trap: a merge upsert issues ON
+// CONFLICT DO UPDATE, which needs select rights to read the colliding row, so it fails 42501
+// against the insert-only suggestion_box even though Execute requests no representation.
 func TestUpsertWithoutSelectPermission(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -650,9 +644,9 @@ func TestUpsertWithoutSelectPermission(t *testing.T) {
 	}
 }
 
-// TestUpsertOnConflictNonUniqueTarget proves a mistargeted on_conflict is the
-// server's to reject: products.name carries no unique constraint, so there is
-// nothing to arbitrate on and the request fails 42P10.
+// TestUpsertOnConflictNonUniqueTarget proves a mistargeted on_conflict is the server's to reject:
+// products.name carries no unique constraint, so there is nothing to arbitrate on and the request
+// fails 42P10.
 func TestUpsertOnConflictNonUniqueTarget(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -672,10 +666,9 @@ func TestUpsertOnConflictNonUniqueTarget(t *testing.T) {
 	}
 }
 
-// TestUpsertRowMissingPrimaryKeyFails proves the default conflict target is the
-// primary key and every row must carry it: a row omitting sku, a NOT NULL
-// primary key with no default, fails 23502 at insertion before any conflict is
-// considered.
+// TestUpsertRowMissingPrimaryKeyFails proves the default conflict target is the primary key and
+// every row must carry it: a row omitting sku, a NOT NULL primary key with no default, fails 23502
+// at insertion before any conflict is considered.
 func TestUpsertRowMissingPrimaryKeyFails(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -693,10 +686,10 @@ func TestUpsertRowMissingPrimaryKeyFails(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybeRollsBackAWriteMatchingTwoRows proves the server's
-// count of a write through CollectSingleMaybe against real PostgREST: an
-// update whose filter matches two seeded rows is refused with 406 PGRST116,
-// surfacing as *Error wrapping ErrTooManyRows, and neither row is changed.
+// TestCollectSingleMaybeRollsBackAWriteMatchingTwoRows proves the server's count of a write through
+// CollectSingleMaybe against real PostgREST: an update whose filter matches two seeded rows is
+// refused with 406 PGRST116, surfacing as *Error wrapping ErrTooManyRows, and neither row is
+// changed.
 func TestCollectSingleMaybeRollsBackAWriteMatchingTwoRows(t *testing.T) {
 	client := newIntegrationClient(t)
 	composer := "At most one row rollback"
@@ -754,9 +747,9 @@ func TestCollectSingleMaybeRollsBackAWriteMatchingTwoRows(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybeUpdateMatchingOneRow proves a write through
-// CollectSingleMaybe against real PostgREST: an update whose filter matches
-// one seeded row returns that row carrying the change, at 200.
+// TestCollectSingleMaybeUpdateMatchingOneRow proves a write through CollectSingleMaybe against real
+// PostgREST: an update whose filter matches one seeded row returns that row carrying the change, at
+// 200.
 func TestCollectSingleMaybeUpdateMatchingOneRow(t *testing.T) {
 	client := newIntegrationClient(t)
 	title := "At most one row update matching one row"
@@ -792,10 +785,9 @@ func TestCollectSingleMaybeUpdateMatchingOneRow(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybeUpdateMatchingNoRows proves a write through
-// CollectSingleMaybe that matches nothing against real PostgREST: the server
-// refuses it with 406, which resolves to the empty result with no error and a
-// Response reporting 200 in place of that status, with no count.
+// TestCollectSingleMaybeUpdateMatchingNoRows proves a write through CollectSingleMaybe that matches
+// nothing against real PostgREST: the server refuses it with 406, which resolves to the empty
+// result with no error and a Response reporting 200 in place of that status, with no count.
 func TestCollectSingleMaybeUpdateMatchingNoRows(t *testing.T) {
 	client := newIntegrationClient(t)
 
@@ -818,12 +810,11 @@ func TestCollectSingleMaybeUpdateMatchingNoRows(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybeWriteToATableNamedRPC proves a write through
-// CollectSingleMaybe against real PostgREST, which serves a table named rpc at
-// the path segment it mounts its functions under, is counted by the server
-// like any other write. An insert of two rows, and an update or a delete whose
-// filter matches two seeded rows, is refused with 406 PGRST116, surfacing as
-// *Error wrapping ErrTooManyRows, and the table is as it was before the write.
+// TestCollectSingleMaybeWriteToATableNamedRPC proves a write through CollectSingleMaybe against
+// real PostgREST, which serves a table named rpc at the path segment it mounts its functions under,
+// is counted by the server like any other write. An insert of two rows, and an update or a delete
+// whose filter matches two seeded rows, is refused with 406 PGRST116, surfacing as *Error wrapping
+// ErrTooManyRows, and the table is as it was before the write.
 func TestCollectSingleMaybeWriteToATableNamedRPC(t *testing.T) {
 	client := newIntegrationClient(t)
 	table := postgrest.From[namedEntity]("rpc")

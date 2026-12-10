@@ -9,12 +9,10 @@ import (
 	"github.com/supabase/supabase-go/integration-testing/testkit"
 )
 
-// TestAutoRefreshAgainstStack runs AutoRefresh against the local stack until
-// the server-issued access token comes within the refresh lead, and asserts
-// that the refresh lands with a new token the server verifies. It waits on
-// the wall clock for about ten seconds, and requires the stack's access
-// tokens to expire within 100 seconds of issue, failing at once when they
-// do not.
+// TestAutoRefreshAgainstStack runs AutoRefresh against the local stack until the server-issued
+// access token comes within the refresh lead, and asserts that the refresh lands with a new token
+// the server verifies. It waits on the wall clock for about ten seconds, and requires the stack's
+// access tokens to expire within 100 seconds of issue, failing at once when they do not.
 func TestAutoRefreshAgainstStack(t *testing.T) {
 	client := newAuthClient(t)
 	projectURL, apiKey := testkit.Credentials(t)

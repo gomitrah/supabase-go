@@ -1,9 +1,9 @@
 // cSpell:ignore uuid uuidfixtures
 
-// Command uuidfixtures prints the text renderings github.com/google/uuid
-// produces for the UUID fixtures used by the postgrest integration tests.
-// Those tests hard-code the renderings as string literals - run this command
-// to regenerate the literals or to verify them against the pinned library
+// Command uuidfixtures prints the text renderings github.com/google/uuid produces for the UUID
+// fixtures used by the postgrest integration tests. Those tests hard-code the renderings as string
+// literals - run this command to regenerate the literals or to verify them against the pinned
+// library
 // version:
 //
 //	GOWORK=off go -C tools/go run ./uuidfixtures
@@ -53,8 +53,8 @@ func main() {
 	})
 }
 
-// render prints one construction alongside its String() rendering, the exact
-// text a uuid.UUID operand contributes to a filter.
+// render prints one construction alongside its String() rendering, the exact text a uuid.UUID
+// operand contributes to a filter.
 func render(construction string, id uuid.UUID) {
 	fmt.Printf("  %-52s -> %s\n", construction, id.String())
 }

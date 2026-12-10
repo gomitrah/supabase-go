@@ -13,13 +13,12 @@ import (
 	"github.com/supabase/supabase-go/postgrest/internal/testkit"
 )
 
-// TestRequestTimeoutCancelsInFlightRequest proves the construction-time
-// request timeout against real PostgREST: reading the slow_instruments view
-// (a two-second server-side sleep) with a 250ms http.Client.Timeout fails
-// fast with a timeout error. The elapsed bound is what shows the request was
-// canceled in flight rather than run to completion. Automatic retries are
-// disabled because a per-attempt timeout is a retryable transport failure -
-// left on, the read would lawfully take four attempts plus backoff.
+// TestRequestTimeoutCancelsInFlightRequest proves the construction-time request timeout against
+// real PostgREST: reading the slow_instruments view (a two-second server-side sleep) with a 250ms
+// http.Client.Timeout fails fast with a timeout error. The elapsed bound is what shows the request
+// was canceled in flight rather than run to completion. Automatic retries are disabled because a
+// per-attempt timeout is a retryable transport failure - left on, the read would lawfully take four
+// attempts plus backoff.
 func TestRequestTimeoutCancelsInFlightRequest(t *testing.T) {
 	client := newIntegrationClient(t,
 		configuration.WithHTTPClient(&http.Client{Timeout: 250 * time.Millisecond}),
@@ -49,8 +48,8 @@ func TestRequestTimeoutCancelsInFlightRequest(t *testing.T) {
 	}
 }
 
-// TestRequestTimeoutGenerousAllowsCompletion is the control: a configured
-// timeout that is not hit leaves the happy path untouched.
+// TestRequestTimeoutGenerousAllowsCompletion is the control: a configured timeout that is not hit
+// leaves the happy path untouched.
 func TestRequestTimeoutGenerousAllowsCompletion(t *testing.T) {
 	client := newIntegrationClient(t,
 		configuration.WithHTTPClient(&http.Client{Timeout: 30 * time.Second}))
@@ -69,12 +68,11 @@ func TestRequestTimeoutGenerousAllowsCompletion(t *testing.T) {
 	}
 }
 
-// TestContextDeadlineWinsOverClientTimeout live-proves that the per-request
-// context and the construction-time client timeout merge the Go-native way:
-// whichever deadline fires first cancels. The client would allow 30 seconds,
-// the context 250 milliseconds - the read of the slow view must fail fast.
-// The elapsed bound does the discrimination, because a client-timeout error
-// also matches context.DeadlineExceeded.
+// TestContextDeadlineWinsOverClientTimeout live-proves that the per-request context and the
+// construction-time client timeout merge the Go-native way: whichever deadline fires first cancels.
+// The client would allow 30 seconds, the context 250 milliseconds - the read of the slow view must
+// fail fast. The elapsed bound does the discrimination, because a client-timeout error also matches
+// context.DeadlineExceeded.
 func TestContextDeadlineWinsOverClientTimeout(t *testing.T) {
 	client := newIntegrationClient(t,
 		configuration.WithHTTPClient(&http.Client{Timeout: 30 * time.Second}))
@@ -99,10 +97,9 @@ func TestContextDeadlineWinsOverClientTimeout(t *testing.T) {
 	}
 }
 
-// TestRetryDisabledReadSucceeds proves the client-level retry switch leaves
-// the happy path untouched against real PostgREST. A healthy stack cannot
-// emit the transient failures that would exercise the loop itself - that is
-// covered hermetically by the postgrest package's unit tests.
+// TestRetryDisabledReadSucceeds proves the client-level retry switch leaves the happy path
+// untouched against real PostgREST. A healthy stack cannot emit the transient failures that would
+// exercise the loop itself - that is covered hermetically by the postgrest package's unit tests.
 func TestRetryDisabledReadSucceeds(t *testing.T) {
 	client := newIntegrationClient(t, configuration.WithRetry(false))
 
@@ -120,8 +117,8 @@ func TestRetryDisabledReadSucceeds(t *testing.T) {
 	}
 }
 
-// TestPerReadRetryOverrideSucceeds proves the per-read override leaves live
-// reads untouched in both directions, composing with a full query chain.
+// TestPerReadRetryOverrideSucceeds proves the per-read override leaves live reads untouched in both
+// directions, composing with a full query chain.
 func TestPerReadRetryOverrideSucceeds(t *testing.T) {
 	client := newIntegrationClient(t)
 

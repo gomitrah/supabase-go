@@ -13,8 +13,7 @@ import (
 	"github.com/supabase/supabase-go/auth/internal/testkit"
 )
 
-// staticFetch builds a FetchFunc serving the keys of a JWK Set document and
-// counting its calls.
+// staticFetch builds a FetchFunc serving the keys of a JWK Set document and counting its calls.
 func staticFetch(t *testing.T, document []byte) (*atomic.Int32, cache.FetchFunc) {
 	t.Helper()
 	keys, err := key.ParseSet(document)
@@ -35,8 +34,8 @@ type lookupResult struct {
 	err    error
 }
 
-// lookUp makes one call of Key in a goroutine of its own and returns the
-// channel its result arrives on.
+// lookUp makes one call of Key in a goroutine of its own and returns the channel its result arrives
+// on.
 func lookUp(ctx context.Context, keyCache *cache.Cache, keyID string, now time.Time) <-chan lookupResult {
 	looked := make(chan lookupResult, 1)
 	go func() {
@@ -46,10 +45,9 @@ func lookUp(ctx context.Context, keyCache *cache.Cache, keyID string, now time.T
 	return looked
 }
 
-// holdForcedDownload returns a cache holding the set that publishes kid-1,
-// with a download in flight that the unknown key id bogus forced at base. At
-// the test's cleanup the download serves the same set, and its lookup must
-// return not found.
+// holdForcedDownload returns a cache holding the set that publishes kid-1, with a download in
+// flight that the unknown key id bogus forced at base. At the test's cleanup the download serves
+// the same set, and its lookup must return not found.
 func holdForcedDownload(t *testing.T, base time.Time) *cache.Cache {
 	t.Helper()
 	published, err := key.ParseSet(testkit.JWKSetDocument(t, testkit.NewES256(t, "kid-1")))
@@ -106,8 +104,8 @@ func TestCacheRefetchAfterTTL(t *testing.T) {
 	if _, found, err := keyCache.Key(context.Background(), "kid-1", base); err != nil || !found {
 		t.Fatalf("first lookup: found=%v err=%v", found, err)
 	}
-	// The cache trusts a fetched set for ten minutes, so a lookup eleven
-	// minutes on must fetch again.
+	// The cache trusts a fetched set for ten minutes, so a lookup eleven minutes on must fetch
+	// again.
 	if _, found, err := keyCache.Key(context.Background(), "kid-1", base.Add(11*time.Minute)); err != nil || !found {
 		t.Fatalf("lookup after the TTL: found=%v err=%v", found, err)
 	}
@@ -143,8 +141,8 @@ func TestCacheFruitlessForcedFetchesBackOff(t *testing.T) {
 	lookup(31*time.Second, 7)       // 16s elapsed: one fetch per backstop from here
 }
 
-// TestCacheFailedForcedFetch pins what a forced fetch that fails leaves for the
-// next miss while the endpoint keeps failing.
+// TestCacheFailedForcedFetch pins what a forced fetch that fails leaves for the next miss while the
+// endpoint keeps failing.
 func TestCacheFailedForcedFetch(t *testing.T) {
 	published, err := key.ParseSet(testkit.JWKSetDocument(t, testkit.NewES256(t, "kid-1")))
 	if err != nil {
@@ -180,8 +178,8 @@ func TestCacheFailedForcedFetch(t *testing.T) {
 	lookup(3*time.Second, nil, 3)          // inside 2s: no fetch
 }
 
-// TestCacheExpiredDownloadAndTheBackoff pins how a download into an expired
-// cache moves the window that fruitless forced fetches open.
+// TestCacheExpiredDownloadAndTheBackoff pins how a download into an expired cache moves the window
+// that fruitless forced fetches open.
 func TestCacheExpiredDownloadAndTheBackoff(t *testing.T) {
 	fetches, fetch := staticFetch(t, testkit.JWKSetDocument(t, testkit.NewES256(t, "kid-1")))
 	keyCache := cache.NewCache(fetch)
@@ -226,8 +224,8 @@ func TestCacheRefetchOnUnknownKeyID(t *testing.T) {
 		t.Fatalf("first lookup: found=%v err=%v", found, err)
 	}
 
-	// A freshly rotated key: unknown to the cache but within TTL. The lookup
-	// must refetch and then find it.
+	// A freshly rotated key: unknown to the cache but within TTL. The lookup must refetch and then
+	// find it.
 	published, err = key.ParseSet(testkit.JWKSetDocument(t, first, second))
 	if err != nil {
 		t.Fatalf("ParseSet: %v", err)
@@ -259,8 +257,7 @@ func TestCacheResolvingFetchClearsBackoff(t *testing.T) {
 	})
 	base := time.Now()
 
-	// After the first download, a fruitless forced fetch opens the backoff
-	// window.
+	// After the first download, a fruitless forced fetch opens the backoff window.
 	_, found, err := keyCache.Key(context.Background(), "kid-1", base)
 	if err != nil || !found {
 		t.Fatalf("first lookup: found=%v err=%v", found, err)
@@ -270,8 +267,8 @@ func TestCacheResolvingFetchClearsBackoff(t *testing.T) {
 		t.Fatalf("fruitless lookup: found=%v err=%v", found, err)
 	}
 
-	// The key rotates and its first token arrives once the window has elapsed:
-	// the forced fetch resolves it and clears the backoff.
+	// The key rotates and its first token arrives once the window has elapsed: the forced fetch
+	// resolves it and clears the backoff.
 	published, err = key.ParseSet(testkit.JWKSetDocument(t, first, second))
 	if err != nil {
 		t.Fatalf("ParseSet: %v", err)
@@ -280,8 +277,8 @@ func TestCacheResolvingFetchClearsBackoff(t *testing.T) {
 		t.Fatalf("rotated lookup: found=%v err=%v", found, err)
 	}
 
-	// With the window cleared, the very next unknown key id may force a fetch
-	// immediately rather than waiting anything out.
+	// With the window cleared, the very next unknown key id may force a fetch immediately rather
+	// than waiting anything out.
 	if _, found, err := keyCache.Key(context.Background(), "bogus-2", base.Add(time.Second)); err != nil || found {
 		t.Fatalf("lookup after the window cleared: found=%v err=%v", found, err)
 	}
@@ -347,8 +344,8 @@ func TestCacheFetchFailure(t *testing.T) {
 	}
 }
 
-// TestCacheHitDuringDownload proves a lookup of a cached key is answered from
-// the cached set while a download is in flight.
+// TestCacheHitDuringDownload proves a lookup of a cached key is answered from the cached set while
+// a download is in flight.
 func TestCacheHitDuringDownload(t *testing.T) {
 	base := time.Now()
 	keyCache := holdForcedDownload(t, base)
@@ -363,9 +360,8 @@ func TestCacheHitDuringDownload(t *testing.T) {
 	}
 }
 
-// TestCacheCanceledLookupDuringDownload proves a lookup waiting on a download
-// in flight returns its context's error as soon as that context ends, while
-// the download goes on.
+// TestCacheCanceledLookupDuringDownload proves a lookup waiting on a download in flight returns its
+// context's error as soon as that context ends, while the download goes on.
 func TestCacheCanceledLookupDuringDownload(t *testing.T) {
 	base := time.Now()
 	keyCache := holdForcedDownload(t, base)
@@ -386,8 +382,8 @@ func TestCacheCanceledLookupDuringDownload(t *testing.T) {
 	}
 }
 
-// TestCacheConcurrentFetchFailure proves the lookups waiting on a download
-// into an empty cache share its failure, so the endpoint is asked once.
+// TestCacheConcurrentFetchFailure proves the lookups waiting on a download into an empty cache
+// share its failure, so the endpoint is asked once.
 func TestCacheConcurrentFetchFailure(t *testing.T) {
 	fetchFailure := errors.New("discovery unavailable")
 	entered := make(chan struct{})
@@ -423,10 +419,9 @@ func TestCacheConcurrentFetchFailure(t *testing.T) {
 	}
 }
 
-// TestCacheCanceledDownload pins what a download whose context ends before it
-// finishes leaves for a lookup waiting on it. The download fails only the
-// lookup that started it, and the waiting lookup returns its key from a
-// download of its own.
+// TestCacheCanceledDownload pins what a download whose context ends before it finishes leaves for a
+// lookup waiting on it. The download fails only the lookup that started it, and the waiting lookup
+// returns its key from a download of its own.
 func TestCacheCanceledDownload(t *testing.T) {
 	published, err := key.ParseSet(testkit.JWKSetDocument(t, testkit.NewES256(t, "kid-1")))
 	if err != nil {
@@ -435,8 +430,7 @@ func TestCacheCanceledDownload(t *testing.T) {
 	entered := make(chan struct{})
 	var fetches atomic.Int32
 	keyCache := cache.NewCache(func(ctx context.Context) ([]key.Key, error) {
-		// The first download lasts until its context ends, and later ones serve
-		// at once.
+		// The first download lasts until its context ends, and later ones serve at once.
 		if fetches.Add(1) == 1 {
 			close(entered)
 			<-ctx.Done()
@@ -466,9 +460,8 @@ func TestCacheCanceledDownload(t *testing.T) {
 	}
 }
 
-// TestCachePanickingFetch pins what a fetch that panics leaves for the next
-// lookup. The panic reaches the lookup that fetched, and the next lookup
-// downloads again.
+// TestCachePanickingFetch pins what a fetch that panics leaves for the next lookup. The panic
+// reaches the lookup that fetched, and the next lookup downloads again.
 func TestCachePanickingFetch(t *testing.T) {
 	published, err := key.ParseSet(testkit.JWKSetDocument(t, testkit.NewES256(t, "kid-1")))
 	if err != nil {

@@ -36,9 +36,8 @@ func requestURL(t *testing.T, r request.Request) string {
 	return assemble(t, r).URL.String()
 }
 
-// TestWithParameterDoesNotMutateReceiver pins the model's immutability
-// contract: WithParameter returns a new value and the receiver is unchanged,
-// so a Request can be stored and forked safely.
+// TestWithParameterDoesNotMutateReceiver pins the model's immutability contract: WithParameter
+// returns a new value and the receiver is unchanged, so a Request can be stored and forked safely.
 func TestWithParameterDoesNotMutateReceiver(t *testing.T) {
 	base := request.New(http.MethodGet, "instruments")
 
@@ -56,9 +55,9 @@ func TestWithParameterDoesNotMutateReceiver(t *testing.T) {
 	}
 }
 
-// TestForksFromSharedIntermediateAreIndependent pins fork independence for
-// chains sharing a cloned backing-slice ancestry - the append-aliasing bug
-// that WithParameter's slices.Clone exists to prevent.
+// TestForksFromSharedIntermediateAreIndependent pins fork independence for chains sharing a cloned
+// backing-slice ancestry - the append-aliasing bug that WithParameter's slices.Clone exists to
+// prevent.
 func TestForksFromSharedIntermediateAreIndependent(t *testing.T) {
 	intermediate := request.New(http.MethodGet, "instruments").WithParameter("select", "id")
 
@@ -73,9 +72,9 @@ func TestForksFromSharedIntermediateAreIndependent(t *testing.T) {
 	}
 }
 
-// TestWithParameterPreservesRepeatedKeys pins duplicate-key preservation:
-// PostgREST combines repeated filter keys with AND (age=gte.18&age=lte.65 is
-// a range filter), so the model must keep duplicates, never collapse them.
+// TestWithParameterPreservesRepeatedKeys pins duplicate-key preservation: PostgREST combines
+// repeated filter keys with AND (age=gte.18&age=lte.65 is a range filter), so the model must keep
+// duplicates, never collapse them.
 func TestWithParameterPreservesRepeatedKeys(t *testing.T) {
 	ranged := request.New(http.MethodGet, "people").
 		WithParameter("age", "gte.18").
@@ -257,9 +256,9 @@ func TestWithParameterValueAppended(t *testing.T) {
 	}
 }
 
-// TestHTTPRequestCarriesContextAndMethod pins request assembly: the caller's
-// context rides the HTTP request, the method is preserved and no headers are
-// injected - the Accept header must be set at execution.
+// TestHTTPRequestCarriesContextAndMethod pins request assembly: the caller's context rides the HTTP
+// request, the method is preserved and no headers are injected - the Accept header must be set at
+// execution.
 func TestHTTPRequestCarriesContextAndMethod(t *testing.T) {
 	type contextKey struct{}
 	ctx := context.WithValue(t.Context(), contextKey{}, "present")
@@ -283,8 +282,8 @@ func TestHTTPRequestCarriesContextAndMethod(t *testing.T) {
 	}
 }
 
-// TestPathEscaping pins that the relation path, stored unescaped by New, is
-// escaped at assembly time as Path documents.
+// TestPathEscaping pins that the relation path, stored unescaped by New, is escaped at assembly
+// time as Path documents.
 func TestPathEscaping(t *testing.T) {
 	httpRequest, err := request.New(http.MethodGet, "odd table").
 		HTTPRequest(t.Context(), mustParseURL(t, "https://example.test/rest/v1"))
@@ -296,8 +295,8 @@ func TestPathEscaping(t *testing.T) {
 	}
 }
 
-// TestQueryStringRendering asserts the exact query text HTTPRequest renders for
-// single parameter pairs, characters of PostgREST's dialect included.
+// TestQueryStringRendering asserts the exact query text HTTPRequest renders for single parameter
+// pairs, characters of PostgREST's dialect included.
 func TestQueryStringRendering(t *testing.T) {
 	testCases := []struct {
 		name  string
@@ -551,9 +550,9 @@ func TestTableNameEscaping(t *testing.T) {
 	}
 }
 
-// TestWithMethodReplacesMethodWithoutMutatingReceiver pins that WithMethod
-// sets the method the assembled request sends and leaves the receiver
-// unchanged, so the GET that New opens forks into a write independently.
+// TestWithMethodReplacesMethodWithoutMutatingReceiver pins that WithMethod sets the method the
+// assembled request sends and leaves the receiver unchanged, so the GET that New opens forks into a
+// write independently.
 func TestWithMethodReplacesMethodWithoutMutatingReceiver(t *testing.T) {
 	base := request.New(http.MethodGet, "instruments")
 	post := base.WithMethod(http.MethodPost)
@@ -566,9 +565,9 @@ func TestWithMethodReplacesMethodWithoutMutatingReceiver(t *testing.T) {
 	}
 }
 
-// TestWithBody pins the body contract: a Request with a body carries the exact
-// bytes under the JSON media type PostgREST requires on a write, and a Request
-// with no body carries neither. A nil body is no body.
+// TestWithBody pins the body contract: a Request with a body carries the exact bytes under the JSON
+// media type PostgREST requires on a write, and a Request with no body carries neither. A nil body
+// is no body.
 func TestWithBody(t *testing.T) {
 	testCases := []struct {
 		name            string
@@ -628,8 +627,8 @@ func TestWithBody(t *testing.T) {
 	}
 }
 
-// TestWithBodyCopiesInput pins that WithBody snapshots the caller's slice, so a
-// later change to that slice cannot alter what the Request sends.
+// TestWithBodyCopiesInput pins that WithBody snapshots the caller's slice, so a later change to
+// that slice cannot alter what the Request sends.
 func TestWithBodyCopiesInput(t *testing.T) {
 	payload := []byte("[1]")
 	req := request.New(http.MethodPost, "instruments").WithBody(payload)
@@ -644,11 +643,10 @@ func TestWithBodyCopiesInput(t *testing.T) {
 	}
 }
 
-// TestWithPreferenceStoresAndReplaces pins the preference contract on the
-// request model: WithPreference records the value Preference reports, a later
-// call replaces an earlier one and an empty value clears it, all without
-// mutating the receiver. HTTPRequest never renders a Prefer header - that is
-// the execution layer's to compose - so an assembled request carries none.
+// TestWithPreferenceStoresAndReplaces pins the preference contract on the request model:
+// WithPreference records the value Preference reports, a later call replaces an earlier one and an
+// empty value clears it, all without mutating the receiver. HTTPRequest never renders a Prefer
+// header - that is the execution layer's to compose - so an assembled request carries none.
 func TestWithPreferenceStoresAndReplaces(t *testing.T) {
 	base := request.New(http.MethodPost, "products")
 	if got := base.Preference(); got != "" {
@@ -678,9 +676,9 @@ func TestWithPreferenceStoresAndReplaces(t *testing.T) {
 	}
 }
 
-// TestWithErrorShortCircuitsHTTPRequest pins that a deferred build failure is
-// returned by HTTPRequest before any assembly and in place of any request, and
-// that it takes precedence over an error assembly would itself raise.
+// TestWithErrorShortCircuitsHTTPRequest pins that a deferred build failure is returned by
+// HTTPRequest before any assembly and in place of any request, and that it takes precedence over an
+// error assembly would itself raise.
 func TestWithErrorShortCircuitsHTTPRequest(t *testing.T) {
 	sentinel := errors.New("deferred build failure")
 
@@ -694,8 +692,8 @@ func TestWithErrorShortCircuitsHTTPRequest(t *testing.T) {
 		t.Error("HTTPRequest returned a request alongside a deferred error, want nil")
 	}
 
-	// An invalid method makes assembly itself fail, yet the deferred error must
-	// still be the one returned: it is checked first.
+	// An invalid method makes assembly itself fail, yet the deferred error must still be the one
+	// returned: it is checked first.
 	_, err = request.New("bad method", "instruments").
 		WithError(sentinel).
 		HTTPRequest(t.Context(), mustParseURL(t, "https://example.test/rest/v1"))
@@ -704,9 +702,9 @@ func TestWithErrorShortCircuitsHTTPRequest(t *testing.T) {
 	}
 }
 
-// TestWriteModelMethodsDoNotMutateReceiver pins the copy-on-write contract for
-// the method, body and error fields together: forking a base Request leaves the
-// base assembling exactly as it did before the fork.
+// TestWriteModelMethodsDoNotMutateReceiver pins the copy-on-write contract for the method, body and
+// error fields together: forking a base Request leaves the base assembling exactly as it did before
+// the fork.
 func TestWriteModelMethodsDoNotMutateReceiver(t *testing.T) {
 	base := request.New(http.MethodGet, "instruments")
 

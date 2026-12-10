@@ -1,6 +1,5 @@
-// Package testkit provides assertion helpers for tests of the postgrest
-// module. Each assertion reports mismatches as test errors attributed to its
-// caller and lets the test continue.
+// Package testkit provides assertion helpers for tests of the postgrest module. Each assertion
+// reports mismatches as test errors attributed to its caller and lets the test continue.
 package testkit
 
 import (
@@ -10,9 +9,8 @@ import (
 	"github.com/supabase/supabase-go/postgrest"
 )
 
-// AssertOKResponse pins the Response surface shared by the success-path
-// tests, whose handlers serve no Content-Range header: HTTP 200 with the
-// total unreported (-1).
+// AssertOKResponse pins the Response surface shared by the success-path tests, whose handlers serve
+// no Content-Range header: HTTP 200 with the total unreported (-1).
 func AssertOKResponse(t *testing.T, response postgrest.Response) {
 	t.Helper()
 	if response.HTTPStatus != http.StatusOK {
@@ -23,8 +21,8 @@ func AssertOKResponse(t *testing.T, response postgrest.Response) {
 	}
 }
 
-// AssertNoResults pins the failure half of the return contract shared by
-// every error path: rows stay nil and Response stays the zero value.
+// AssertNoResults pins the failure half of the return contract shared by every error path: rows
+// stay nil and Response stays the zero value.
 func AssertNoResults[T any](t *testing.T, rows []T, response postgrest.Response) {
 	t.Helper()
 	if rows != nil {

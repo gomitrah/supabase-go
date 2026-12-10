@@ -1,6 +1,6 @@
-// Package respond writes the responses of the test servers in the postgrest
-// module's tests. A failed write fails the test without stopping it, so a
-// handler may call these functions from the server's goroutine.
+// Package respond writes the responses of the test servers in the postgrest module's tests. A
+// failed write fails the test without stopping it, so a handler may call these functions from the
+// server's goroutine.
 package respond
 
 import (

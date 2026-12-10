@@ -1,8 +1,7 @@
-// Package key models one verification key from a project's JWK Set: the
-// algorithm vocabulary, the JWK wire shape and signature verification bound
-// to key material rather than to what a token header claims. Nothing is
-// retained and nothing is fetched here - a JWK Set document comes in through
-// [ParseSet] and the resulting keys verify signatures, nothing more.
+// Package key models one verification key from a project's JWK Set: the algorithm vocabulary, the
+// JWK wire shape and signature verification bound to key material rather than to what a token
+// header claims. Nothing is retained and nothing is fetched here - a JWK Set document comes in
+// through [ParseSet] and the resulting keys verify signatures, nothing more.
 package key
 
 import (
@@ -20,54 +19,50 @@ import (
 	"math/big"
 )
 
-// Algorithm is a JWT alg header value, as registered in the IANA JOSE
-// registry (https://www.iana.org/assignments/jose).
-// The Supabase docs describe the algorithms available for project signing keys:
+// Algorithm is a JWT alg header value, as registered in the IANA JOSE registry
+// (https://www.iana.org/assignments/jose). The Supabase docs describe the algorithms available for
+// project signing keys:
 // https://supabase.com/docs/guides/auth/signing-keys#choosing-the-right-signing-algorithm
 type Algorithm string
 
 const (
-	// ES256 is ECDSA using the NIST P-256 curve and SHA-256. The recommended
-	// algorithm for use with Supabase.
+	// ES256 is ECDSA using the NIST P-256 curve and SHA-256. The recommended algorithm for use with
+	// Supabase.
 	ES256 Algorithm = "ES256"
 
 	// ES384 is ECDSA using the NIST P-384 curve and SHA-384.
 	ES384 Algorithm = "ES384"
 
-	// ES512 is ECDSA using the NIST P-521 curve and SHA-512. The 512 is the
-	// size of the hash and the 521 that of the curve, in bits.
+	// ES512 is ECDSA using the NIST P-521 curve and SHA-512. The 512 is the size of the hash and
+	// the 521 that of the curve, in bits.
 	ES512 Algorithm = "ES512"
 
-	// RS256 is RSASSA-PKCS1-v1_5 using SHA-256; Supabase issues 2048-bit keys
-	// for it (the docs' "RSA 2048" row).
+	// RS256 is RSASSA-PKCS1-v1_5 using SHA-256; Supabase issues 2048-bit keys for it (the docs'
+	// "RSA 2048" row).
 	RS256 Algorithm = "RS256"
 
-	// EdDSA is JOSE's polymorphic name for EdDSA signing, whose curve a key's
-	// crv names.
-	// The IANA registry deprecates that name in favor of the fully-specified
-	// Ed25519 and Ed448 values (RFC 9864), but EdDSA remains the alg the
-	// Supabase Auth server publishes for its Ed25519 signing keys.
-	// The hosted platform advertises Ed25519 keys as coming soon (as at
-	// September 2026); self-hosted projects can configure them today.
+	// EdDSA is JOSE's polymorphic name for EdDSA signing, whose curve a key's crv names. The IANA
+	// registry deprecates that name in favor of the fully-specified Ed25519 and Ed448 values (RFC
+	// 9864), but EdDSA remains the alg the Supabase Auth server publishes for its Ed25519 signing
+	// keys. The hosted platform advertises Ed25519 keys as coming soon (as at September 2026);
+	// self-hosted projects can configure them today.
 	EdDSA Algorithm = "EdDSA"
 
-	// Ed25519 is RFC 9864's fully specified name for EdDSA over the Ed25519
-	// curve, which a token header or a key's alg may carry in place of EdDSA.
+	// Ed25519 is RFC 9864's fully specified name for EdDSA over the Ed25519 curve, which a token
+	// header or a key's alg may carry in place of EdDSA.
 	Ed25519 Algorithm = "Ed25519"
 
-	// Ed448 is RFC 9864's fully specified name for EdDSA over the Ed448 curve,
-	// which a token header or a key's alg may carry in place of EdDSA. Go's
-	// standard library implements no Ed448, so a key on that curve binds no
-	// algorithm here.
+	// Ed448 is RFC 9864's fully specified name for EdDSA over the Ed448 curve, which a token header
+	// or a key's alg may carry in place of EdDSA. Go's standard library implements no Ed448, so a
+	// key on that curve binds no algorithm here.
 	Ed448 Algorithm = "Ed448"
 )
 
-// Supported reports whether a token declaring alg is checked against the
-// project's published keys: ES256, ES384, ES512, RS256 and EdDSA under any of
-// its names. A token declaring any other alg - the legacy HS* family, none or
-// an absent alg - is the caller's cue to route to server verification
-// instead. Even then, a key binding no algorithm implemented here fails
-// [Key.Verify] with [ErrUnusable].
+// Supported reports whether a token declaring alg is checked against the project's published keys:
+// ES256, ES384, ES512, RS256 and EdDSA under any of its names. A token declaring any other alg -
+// the legacy HS* family, none or an absent alg - is the caller's cue to route to server
+// verification instead. Even then, a key binding no algorithm implemented here fails [Key.Verify]
+// with [ErrUnusable].
 func Supported(alg string) bool {
 	switch Algorithm(alg) {
 	case ES256, ES384, ES512, RS256, EdDSA, Ed25519, Ed448:
@@ -77,19 +72,16 @@ func Supported(alg string) bool {
 	}
 }
 
-// ErrUnusable is reported by [Key.Verify] for a key this package cannot verify
-// with: one binding no algorithm implemented here, or whose material does not
-// import.
+// ErrUnusable is reported by [Key.Verify] for a key this package cannot verify with: one binding no
+// algorithm implemented here, or whose material does not import.
 var ErrUnusable = errors.New("key cannot verify locally")
 
-// errDoesNotVerify is the failure [Key.Verify] reports for a key it can use,
-// whatever the cause, so a caller learns nothing beyond "not verified by this
-// key".
+// errDoesNotVerify is the failure [Key.Verify] reports for a key it can use, whatever the cause, so
+// a caller learns nothing beyond "not verified by this key".
 var errDoesNotVerify = errors.New("signature does not verify with this key")
 
-// Key is one verification key from a project's JWK Set. Its algorithm is
-// bound from the key's own kty, crv and alg, never from what a token header
-// claims.
+// Key is one verification key from a project's JWK Set. Its algorithm is bound from the key's own
+// kty, crv and alg, never from what a token header claims.
 type Key struct {
 	keyType  string
 	keyID    string
@@ -104,10 +96,9 @@ type Key struct {
 // ID returns the key id the JWK Set published for this key.
 func (k Key) ID() string { return k.keyID }
 
-// bind returns the algorithm the key verifies under, from its kty and crv and
-// from its alg when present, which must agree with them, or the empty
-// Algorithm when it binds none implemented here. A key on the Ed25519 curve
-// binds Ed25519 under any of EdDSA's names.
+// bind returns the algorithm the key verifies under, from its kty and crv and from its alg when
+// present, which must agree with them, or the empty Algorithm when it binds none implemented here.
+// A key on the Ed25519 curve binds Ed25519 under any of EdDSA's names.
 func (k Key) bind() Algorithm {
 	switch {
 	case k.keyType == "RSA" && (k.alg == "" || k.alg == RS256):
@@ -125,18 +116,17 @@ func (k Key) bind() Algorithm {
 	}
 }
 
-// headerNames reports whether a token header's alg names the bound algorithm:
-// by that name, or as EdDSA for a key bound to Ed25519.
+// headerNames reports whether a token header's alg names the bound algorithm: by that name, or as
+// EdDSA for a key bound to Ed25519.
 func headerNames(headerAlgorithm string, bound Algorithm) bool {
 	declared := Algorithm(headerAlgorithm)
 	return declared == bound || (declared == EdDSA && bound == Ed25519)
 }
 
-// ecdsaParameters is what an ECDSA algorithm fixes (RFC 7518, section 3.4):
-// the curve its keys are on, the hash function that digests the signing input
-// and the size in bytes of a coordinate on that curve. A JWK holds each
-// coordinate at that size (section 6.2.1.2), and a JWS signature is r then s,
-// each at that size too.
+// ecdsaParameters is what an ECDSA algorithm fixes (RFC 7518, section 3.4): the curve its keys are
+// on, the hash function that digests the signing input and the size in bytes of a coordinate on
+// that curve. A JWK holds each coordinate at that size (section 6.2.1.2), and a JWS signature is r
+// then s, each at that size too.
 type ecdsaParameters struct {
 	curve          elliptic.Curve
 	newHash        func() hash.Hash
@@ -150,13 +140,11 @@ var ecdsaAlgorithms = map[Algorithm]ecdsaParameters{
 	ES512: {curve: elliptic.P521(), newHash: sha512.New, coordinateSize: 66},
 }
 
-// Verify checks signature over signingInput using the algorithm bound from
-// the key, which headerAlgorithm, the token header's alg, must name, so a
-// token cannot dictate how it is verified. A key binding no algorithm
-// implemented here, or whose material does not import, fails with
-// [ErrUnusable]. Any other error means the signature does not verify with
-// this key, a header naming another algorithm included. The caller owns the
-// consumer-facing sentinel.
+// Verify checks signature over signingInput using the algorithm bound from the key, which
+// headerAlgorithm, the token header's alg, must name, so a token cannot dictate how it is verified.
+// A key binding no algorithm implemented here, or whose material does not import, fails with
+// [ErrUnusable]. Any other error means the signature does not verify with this key, a header naming
+// another algorithm included. The caller owns the consumer-facing sentinel.
 func (k Key) Verify(headerAlgorithm, signingInput string, signature []byte) error {
 	bound := k.bind()
 	if bound == "" {
@@ -173,8 +161,8 @@ func (k Key) Verify(headerAlgorithm, signingInput string, signature []byte) erro
 		if err != nil {
 			return ErrUnusable
 		}
-		// A JWS ECDSA signature is the fixed-width r and s values concatenated,
-		// not the ASN.1 form ecdsa.Verify's sibling expects.
+		// A JWS ECDSA signature is the fixed-width r and s values concatenated, not the ASN.1 form
+		// ecdsa.Verify's sibling expects.
 		if len(signature) != 2*parameters.coordinateSize {
 			return errDoesNotVerify
 		}
@@ -224,10 +212,9 @@ func (k Key) ecdsaPublicKey(parameters ecdsaParameters) (*ecdsa.PublicKey, error
 		return nil, err
 	}
 
-	// A coordinate is exactly coordinateSize bytes, both in a JWK (RFC 7518,
-	// section 6.2.1.2) and in the SEC 1 uncompressed point form. Undersize
-	// coordinates - a publisher stripping leading zeros - name the same
-	// integers, so they are left-padded rather than rejected; oversize ones
+	// A coordinate is exactly coordinateSize bytes, both in a JWK (RFC 7518, section 6.2.1.2) and
+	// in the SEC 1 uncompressed point form. Undersize coordinates - a publisher stripping leading
+	// zeros - name the same integers, so they are left-padded rather than rejected; oversize ones
 	// are rejected.
 	coordinateSize := parameters.coordinateSize
 	if len(x) > coordinateSize || len(y) > coordinateSize {
@@ -266,8 +253,8 @@ func (k Key) ed25519PublicKey() (ed25519.PublicKey, error) {
 	return ed25519.PublicKey(x), nil
 }
 
-// keyWire is the subset of a JWK's fields this package reads to build a
-// verification key. The Auth server publishes only public keys here.
+// keyWire is the subset of a JWK's fields this package reads to build a verification key. The Auth
+// server publishes only public keys here.
 type keyWire struct {
 	KeyType   string    `json:"kty"`
 	KeyID     string    `json:"kid"`
@@ -279,14 +266,12 @@ type keyWire struct {
 	Exponent  string    `json:"e"`
 }
 
-// errNoKeysArray is reported by [ParseSet] for a JSON document without a keys
-// array.
+// errNoKeysArray is reported by [ParseSet] for a JSON document without a keys array.
 var errNoKeysArray = errors.New("no keys array")
 
-// ParseSet decodes a JWK Set document into its keys, returning the decode
-// error verbatim when the document is not the documented JSON shape and
-// failing a JSON document without a keys array. An empty array - a project
-// with no asymmetric signing keys - yields no keys.
+// ParseSet decodes a JWK Set document into its keys, returning the decode error verbatim when the
+// document is not the documented JSON shape and failing a JSON document without a keys array. An
+// empty array - a project with no asymmetric signing keys - yields no keys.
 func ParseSet(document []byte) ([]Key, error) {
 	var wire struct {
 		Keys *[]keyWire `json:"keys"`

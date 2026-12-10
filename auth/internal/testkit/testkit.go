@@ -1,9 +1,8 @@
-// Package testkit holds the fixtures that tests across the auth module share.
-// It knows nothing of the packages under test:
-//   - A [Signer] mints signed JWTs and publishes its matching public JWK, so
-//     tests drive verification end to end without an Auth server. It speaks
-//     only the wire formats, publishing the JWK as a plain map ready for a JWK
-//     Set document or an httptest discovery endpoint.
+// Package testkit holds the fixtures that tests across the auth module share. It knows nothing of
+// the packages under test:
+//   - A [Signer] mints signed JWTs and publishes its matching public JWK, so tests drive
+//     verification end to end without an Auth server. It speaks only the wire formats, publishing
+//     the JWK as a plain map ready for a JWK Set document or an httptest discovery endpoint.
 //   - A [WaitObservingContext] tells a test when a call starts to wait on it.
 package testkit
 
@@ -29,8 +28,7 @@ import (
 // base64URL encodes bytes as a JWT segment: base64url without padding.
 func base64URL(data []byte) string { return base64.RawURLEncoding.EncodeToString(data) }
 
-// Signer mints JWTs for one signing key and publishes the matching public
-// JWK.
+// Signer mints JWTs for one signing key and publishes the matching public JWK.
 type Signer struct {
 	algorithm string
 	keyID     string
@@ -38,19 +36,17 @@ type Signer struct {
 	sign      func(signingInput string) []byte
 }
 
-// KeyID returns the key id the signer stamps into token headers and its
-// published JWK.
+// KeyID returns the key id the signer stamps into token headers and its published JWK.
 func (s Signer) KeyID() string { return s.keyID }
 
 // Algorithm returns the alg the signer stamps into token headers.
 func (s Signer) Algorithm() string { return s.algorithm }
 
-// PublicJWK returns a copy of the signer's public JWK, ready to serialize
-// into a JWK Set document.
+// PublicJWK returns a copy of the signer's public JWK, ready to serialize into a JWK Set document.
 func (s Signer) PublicJWK() map[string]any { return maps.Clone(s.publicJWK) }
 
-// Token builds and signs a JWT carrying claims, with the signer's algorithm
-// and key id in the header.
+// Token builds and signs a JWT carrying claims, with the signer's algorithm and key id in the
+// header.
 func (s Signer) Token(t *testing.T, claims map[string]any) string {
 	t.Helper()
 	header := map[string]any{"alg": s.algorithm, "typ": "JWT"}
@@ -69,15 +65,15 @@ func (s Signer) Token(t *testing.T, claims map[string]any) string {
 	return signingInput + "." + base64URL(s.sign(signingInput))
 }
 
-// ProposingAlgorithm returns a copy of the signer whose tokens propose alg in
-// their header, which need not be the algorithm its key signs with.
+// ProposingAlgorithm returns a copy of the signer whose tokens propose alg in their header, which
+// need not be the algorithm its key signs with.
 func (s Signer) ProposingAlgorithm(alg string) Signer {
 	s.algorithm = alg
 	return s
 }
 
-// TamperedToken mints a valid token and then corrupts its signature so
-// verification fails while the token stays structurally valid.
+// TamperedToken mints a valid token and then corrupts its signature so verification fails while the
+// token stays structurally valid.
 func (s Signer) TamperedToken(t *testing.T, claims map[string]any) string {
 	t.Helper()
 	valid := s.Token(t, claims)
@@ -109,9 +105,8 @@ func NewES512(t *testing.T, keyID string) Signer {
 	return newECDSA(t, keyID, "ES512", "P-521", elliptic.P521(), sha512.New)
 }
 
-// newECDSA builds a signer for the ECDSA algorithm named, with a freshly
-// generated key on curve, published under the crv curveName, that signs the
-// digest newHash computes.
+// newECDSA builds a signer for the ECDSA algorithm named, with a freshly generated key on curve,
+// published under the crv curveName, that signs the digest newHash computes.
 func newECDSA(t *testing.T, keyID, algorithm, curveName string, curve elliptic.Curve, newHash func() hash.Hash) Signer {
 	t.Helper()
 	privateKey, err := ecdsa.GenerateKey(curve, rand.Reader)
@@ -119,8 +114,8 @@ func newECDSA(t *testing.T, keyID, algorithm, curveName string, curve elliptic.C
 		t.Fatalf("generating %s key: %v", algorithm, err)
 	}
 
-	// The SEC 1 uncompressed point: one form byte, then the two coordinates at
-	// the curve's fixed width - exactly the full-size values a JWK requires.
+	// The SEC 1 uncompressed point: one form byte, then the two coordinates at the curve's fixed
+	// width - exactly the full-size values a JWK requires.
 	publicKeyPoint, err := privateKey.PublicKey.Bytes()
 	if err != nil {
 		t.Fatalf("encoding %s public key: %v", algorithm, err)
@@ -205,9 +200,9 @@ func NewEdDSA(t *testing.T, keyID string) Signer {
 	}
 }
 
-// CraftToken builds a structurally valid JWT with the given algorithm, key id
-// and claims but a dummy signature. It suits routing cases where verification
-// never reaches the signature - a legacy HS256 token, or one without a key id.
+// CraftToken builds a structurally valid JWT with the given algorithm, key id and claims but a
+// dummy signature. It suits routing cases where verification never reaches the signature - a legacy
+// HS256 token, or one without a key id.
 func CraftToken(t *testing.T, algorithm, keyID string, claims map[string]any) string {
 	t.Helper()
 	header := map[string]any{"alg": algorithm, "typ": "JWT"}
@@ -225,8 +220,8 @@ func CraftToken(t *testing.T, algorithm, keyID string, claims map[string]any) st
 	return base64URL(headerBytes) + "." + base64URL(claimsBytes) + "." + base64URL([]byte("signature"))
 }
 
-// DefaultClaims returns a claim set with the registered claims a valid token
-// carries, expiring an hour out. Callers overwrite entries to vary a case.
+// DefaultClaims returns a claim set with the registered claims a valid token carries, expiring an
+// hour out. Callers overwrite entries to vary a case.
 func DefaultClaims() map[string]any {
 	now := time.Now()
 	return map[string]any{
@@ -243,8 +238,8 @@ func DefaultClaims() map[string]any {
 	}
 }
 
-// JWKSetDocument serializes the signers' public keys as a JWK Set document,
-// the JSON shape the discovery endpoint serves.
+// JWKSetDocument serializes the signers' public keys as a JWK Set document, the JSON shape the
+// discovery endpoint serves.
 func JWKSetDocument(t *testing.T, signers ...Signer) []byte {
 	t.Helper()
 	keys := make([]map[string]any, 0, len(signers))

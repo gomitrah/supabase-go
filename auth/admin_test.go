@@ -38,8 +38,8 @@ type recordedRequest struct {
 	body          []byte
 }
 
-// adminServer stands in for the Auth server's admin endpoints, recording every
-// request and answering each with the configured status, header and body.
+// adminServer stands in for the Auth server's admin endpoints, recording every request and
+// answering each with the configured status, header and body.
 type adminServer struct {
 	server   *httptest.Server
 	status   int
@@ -48,8 +48,8 @@ type adminServer struct {
 	requests []recordedRequest
 }
 
-// newAdminServer starts a recording server answering 200 with an empty JSON
-// object until a test reconfigures its status and body.
+// newAdminServer starts a recording server answering 200 with an empty JSON object until a test
+// reconfigures its status and body.
 func newAdminServer(t *testing.T) *adminServer {
 	t.Helper()
 	recorder := &adminServer{status: http.StatusOK, body: "{}"}
@@ -79,8 +79,7 @@ func newAdminServer(t *testing.T) *adminServer {
 	return recorder
 }
 
-// admin builds the admin surface of a client wired to the recording server,
-// configured by options.
+// admin builds the admin surface of a client wired to the recording server, configured by options.
 func (s *adminServer) admin(t *testing.T, options ...configuration.Option) *auth.Admin {
 	t.Helper()
 	client, err := auth.New(s.server.URL, "test-secret-key", options...)
@@ -285,8 +284,8 @@ func TestAdminDeleteUserRequestShape(t *testing.T) {
 			recorder := newAdminServer(t)
 			admin := recorder.admin(t)
 
-			// The server answers a user delete with an empty JSON object, which
-			// decodes to nothing: success is the empty result and the nil error.
+			// The server answers a user delete with an empty JSON object, which decodes to nothing:
+			// success is the empty result and the nil error.
 			if _, err := admin.DeleteUser(context.Background(), "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d", testCase.options...); err != nil {
 				t.Fatalf("DeleteUser: %v", err)
 			}
@@ -702,8 +701,8 @@ func TestAdminSignOutRequestShape(t *testing.T) {
 	for _, testCase := range scopes {
 		t.Run(testCase.name, func(t *testing.T) {
 			recorder := newAdminServer(t)
-			// The server answers a sign-out with 204 and no body, so success is
-			// the empty result and the nil error.
+			// The server answers a sign-out with 204 and no body, so success is the empty result
+			// and the nil error.
 			recorder.status = http.StatusNoContent
 			recorder.body = ""
 			admin := recorder.admin(t)
@@ -1041,13 +1040,11 @@ func TestCustomProviderBuilderCopySemantics(t *testing.T) {
 	recorder.body = `{"identifier":"custom:acme"}`
 	admin := recorder.admin(t)
 
-	// Refining a definition must fork it, never reach back into the value it
-	// forked from.
+	// Refining a definition must fork it, never reach back into the value it forked from.
 	base := customprovider.New("custom:acme", "Acme", "client-id", "client-secret").OIDC("https://id.acme.example")
 	refined := base.Scopes("openid")
 
-	// A caller's later writes to a supplied map must not reach a definition
-	// already built.
+	// A caller's later writes to a supplied map must not reach a definition already built.
 	mapping := map[string]any{"full_name": "name"}
 	mapped := base.AttributeMapping(mapping)
 	mapping["full_name"] = "mutated"
@@ -1352,9 +1349,8 @@ func TestCustomProviderParsing(t *testing.T) {
 }
 
 func TestCustomProviderIdentifierEscaping(t *testing.T) {
-	// The identifier rides the path as one escaped segment: the colon the
-	// server requires stays raw, while characters that would change the
-	// path's shape are escaped.
+	// The identifier rides the path as one escaped segment: the colon the server requires stays
+	// raw, while characters that would change the path's shape are escaped.
 	const identifier = "custom:acme corp/1"
 	const wantPath = "/auth/v1/admin/custom-providers/custom:acme%20corp%2F1"
 	recorder := newAdminServer(t)
@@ -1391,8 +1387,8 @@ func TestCustomProviderIdentifierEscaping(t *testing.T) {
 }
 
 func TestCustomProviderDotSegmentIdentifierEscaping(t *testing.T) {
-	// url.PathEscape leaves "." and ".." bare, and JoinPath would clean
-	// either into the collection or its parent, so each travels escaped.
+	// url.PathEscape leaves "." and ".." bare, and JoinPath would clean either into the collection
+	// or its parent, so each travels escaped.
 	testCases := []struct {
 		identifier string
 		wantPath   string

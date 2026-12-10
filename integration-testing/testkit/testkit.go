@@ -1,12 +1,10 @@
-// Package testkit provides the fixtures the SDK modules' integration tests
-// share: the local Supabase stack's credentials, unique addresses and
-// end-user signup.
+// Package testkit provides the fixtures the SDK modules' integration tests share: the local
+// Supabase stack's credentials, unique addresses and end-user signup.
 //
-// scripts/integration-test.sh hands a test package the stack's keys by the
-// posture its directory declares: a package under asuser acts as a signed-in
-// user and receives the publishable key only, with SUPABASE_SECRET_KEY unset
-// in its environment, and a package under asproject acts as the project and
-// receives both keys.
+// scripts/integration-test.sh hands a test package the stack's keys by the posture its directory
+// declares: a package under asuser acts as a signed-in user and receives the publishable key only,
+// with SUPABASE_SECRET_KEY unset in its environment, and a package under asproject acts as the
+// project and receives both keys.
 package testkit
 
 import (
@@ -22,9 +20,8 @@ import (
 	"time"
 )
 
-// Credentials returns the local stack's project URL and publishable key from
-// the environment scripts/integration-test.sh exports, failing the test when
-// either is absent.
+// Credentials returns the local stack's project URL and publishable key from the environment
+// scripts/integration-test.sh exports, failing the test when either is absent.
 func Credentials(t *testing.T) (projectURL, apiKey string) {
 	t.Helper()
 	projectURL = os.Getenv("SUPABASE_URL")
@@ -35,11 +32,10 @@ func Credentials(t *testing.T) (projectURL, apiKey string) {
 	return projectURL, apiKey
 }
 
-// SecretCredentials returns the local stack's project URL and secret key from
-// the environment scripts/integration-test.sh exports, failing the test when
-// either is absent. When the stack is up but the secret key is not in the
-// environment, the failure names the posture rule: only a package under an
-// asproject directory receives it.
+// SecretCredentials returns the local stack's project URL and secret key from the environment
+// scripts/integration-test.sh exports, failing the test when either is absent. When the stack is up
+// but the secret key is not in the environment, the failure names the posture rule: only a package
+// under an asproject directory receives it.
 func SecretCredentials(t *testing.T) (projectURL, apiKey string) {
 	t.Helper()
 	projectURL = os.Getenv("SUPABASE_URL")
@@ -53,8 +49,8 @@ func SecretCredentials(t *testing.T) (projectURL, apiKey string) {
 	return projectURL, apiKey
 }
 
-// User is one signed-up end user of the local stack's auth service, carrying
-// the credentials tests act with and the fields they assert on.
+// User is one signed-up end user of the local stack's auth service, carrying the credentials tests
+// act with and the fields they assert on.
 type User struct {
 	ID           string
 	Email        string
@@ -62,21 +58,21 @@ type User struct {
 	RefreshToken string
 }
 
-// Password is the password the integration tests create their users with.
-// It is public, so it must never reach a project other than the local stack.
+// Password is the password the integration tests create their users with. It is public, so it must
+// never reach a project other than the local stack.
 const Password = "integration-password"
 
-// UniqueEmail returns an email address unique to this test run, in lower
-// case, as the Auth server normalizes addresses and stores them.
+// UniqueEmail returns an email address unique to this test run, in lower case, as the Auth server
+// normalizes addresses and stores them.
 func UniqueEmail(t *testing.T) string {
 	t.Helper()
 	safeName := strings.ToLower(strings.ReplaceAll(t.Name(), "/", "-"))
 	return fmt.Sprintf("user-%d-%s@example.com", time.Now().UnixNano(), safeName)
 }
 
-// SignUpUser registers a fresh user with the local stack's auth service and
-// returns its id, email and tokens. The local stack auto-confirms new email
-// accounts, so the response carries a usable session immediately.
+// SignUpUser registers a fresh user with the local stack's auth service and returns its id, email
+// and tokens. The local stack auto-confirms new email accounts, so the response carries a usable
+// session immediately.
 func SignUpUser(t *testing.T, projectURL, apiKey string) User {
 	t.Helper()
 	email := UniqueEmail(t)

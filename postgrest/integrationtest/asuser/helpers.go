@@ -1,7 +1,6 @@
-// Package asuser exercises the postgrest module against the live local
-// Supabase stack that scripts/integration-test.sh starts, as a signed-in user:
-// every client here holds the publishable key, and the secret key is absent
-// from the package's environment.
+// Package asuser exercises the postgrest module against the live local Supabase stack that
+// scripts/integration-test.sh starts, as a signed-in user: every client here holds the publishable
+// key, and the secret key is absent from the package's environment.
 package asuser
 
 import (
@@ -14,9 +13,9 @@ import (
 )
 
 // newIntegrationClient wires a client at the local Supabase stack started by
-// scripts/integration-test.sh, failing the test when the required environment
-// variables are absent. It forwards the optional configuration options so
-// tests can exercise construction-time settings against the real stack.
+// scripts/integration-test.sh, failing the test when the required environment variables are absent.
+// It forwards the optional configuration options so tests can exercise construction-time settings
+// against the real stack.
 func newIntegrationClient(t *testing.T, options ...configuration.Option) *postgrest.Client {
 	t.Helper()
 	projectURL, apiKey := testkit.Credentials(t)
@@ -27,10 +26,9 @@ func newIntegrationClient(t *testing.T, options ...configuration.Option) *postgr
 	return postgrest.NewFromConfiguration(projectConfiguration)
 }
 
-// reservedValues holds each text value seeded into the "⚠ reserved ⚠" table,
-// named as the row that holds it: single characters that URL, PostgREST or
-// Postgres syntax reads specially or that test the text encoding, then
-// longer forms that combine them, the empty string and the word NULL.
+// reservedValues holds each text value seeded into the "⚠ reserved ⚠" table, named as the row that
+// holds it: single characters that URL, PostgREST or Postgres syntax reads specially or that test
+// the text encoding, then longer forms that combine them, the empty string and the word NULL.
 var reservedValues = []struct {
 	name  string
 	value string

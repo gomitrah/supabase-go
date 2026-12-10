@@ -1,10 +1,9 @@
-// Command database-standalone queries the Database through the scoped
-// postgrest module alone - no root client import - pulling only the postgrest
-// and core modules into the consumer's module graph.
+// Command database-standalone queries the Database through the scoped postgrest module alone - no
+// root client import - pulling only the postgrest and core modules into the consumer's module
+// graph.
 //
-// It runs against the local Supabase stack started by
-// scripts/integration-test.sh, reading SUPABASE_URL and
-// SUPABASE_PUBLISHABLE_KEY from the environment.
+// It runs against the local Supabase stack started by scripts/integration-test.sh, reading
+// SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY from the environment.
 package main
 
 import (

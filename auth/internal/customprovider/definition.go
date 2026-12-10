@@ -2,9 +2,8 @@ package customprovider
 
 import "maps"
 
-// Definition is the state of one provider creation request. Methods return
-// modified copies, and the map and slice setters clone their arguments, so
-// forked builders never alias.
+// Definition is the state of one provider creation request. Methods return modified copies, and the
+// map and slice setters clone their arguments, so forked builders never alias.
 type Definition struct {
 	providerType          string
 	identifier            string
@@ -28,8 +27,7 @@ type Definition struct {
 	jwksURI               string
 }
 
-// New starts a definition holding what every provider needs, with no type
-// chosen.
+// New starts a definition holding what every provider needs, with no type chosen.
 func New(identifier, name, clientID, clientSecret string) Definition {
 	return Definition{identifier: identifier, name: name, clientID: clientID, clientSecret: clientSecret}
 }
@@ -62,23 +60,21 @@ func (d Definition) WithAcceptableClientIDs(ids []string) Definition {
 	return d
 }
 
-// WithCustomClaimsAllowlist returns the definition holding its own copy of
-// claims.
+// WithCustomClaimsAllowlist returns the definition holding its own copy of claims.
 func (d Definition) WithCustomClaimsAllowlist(claims []string) Definition {
 	d.customClaimsAllowlist = append([]string{}, claims...)
 	return d
 }
 
-// WithAttributeMapping returns the definition holding its own clone of
-// mapping, so a caller's later writes to the map never reach a definition
-// already built.
+// WithAttributeMapping returns the definition holding its own clone of mapping, so a caller's later
+// writes to the map never reach a definition already built.
 func (d Definition) WithAttributeMapping(mapping map[string]any) Definition {
 	d.attributeMapping = maps.Clone(mapping)
 	return d
 }
 
-// WithAuthorizationParams returns the definition holding its own clone of
-// params, as WithAttributeMapping clones its mapping.
+// WithAuthorizationParams returns the definition holding its own clone of params, as
+// WithAttributeMapping clones its mapping.
 func (d Definition) WithAuthorizationParams(params map[string]string) Definition {
 	d.authorizationParams = maps.Clone(params)
 	return d
@@ -96,22 +92,19 @@ func (d Definition) WithStartDisabled() Definition {
 	return d
 }
 
-// WithEmailOptional returns the definition allowing sign-ins without an email
-// claim.
+// WithEmailOptional returns the definition allowing sign-ins without an email claim.
 func (d Definition) WithEmailOptional() Definition {
 	d.emailOptional = true
 	return d
 }
 
-// WithDiscoveryURL returns the definition with an explicit OIDC discovery
-// document URL set.
+// WithDiscoveryURL returns the definition with an explicit OIDC discovery document URL set.
 func (d Definition) WithDiscoveryURL(discoveryURL string) Definition {
 	d.discoveryURL = discoveryURL
 	return d
 }
 
-// WithSkipNonceCheck returns the definition with OIDC nonce verification
-// skipped.
+// WithSkipNonceCheck returns the definition with OIDC nonce verification skipped.
 func (d Definition) WithSkipNonceCheck() Definition {
 	d.skipNonceCheck = true
 	return d
@@ -123,11 +116,10 @@ func (d Definition) WithJWKSURI(jwksURI string) Definition {
 	return d
 }
 
-// definitionPayload is the provider creation wire body. The fields every
-// provider requires are always sent, empty or not, because the server rejects
-// their absence and their emptiness with the same message; the rest is sent
-// only when set, deviating booleans as pointers because their absence is what
-// elects the server's defaults.
+// definitionPayload is the provider creation wire body. The fields every provider requires are
+// always sent, empty or not, because the server rejects their absence and their emptiness with the
+// same message; the rest is sent only when set, deviating booleans as pointers because their
+// absence is what elects the server's defaults.
 type definitionPayload struct {
 	ProviderType          string            `json:"provider_type"`
 	Identifier            string            `json:"identifier"`

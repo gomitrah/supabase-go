@@ -13,16 +13,14 @@ import (
 	"github.com/supabase/supabase-go/core/configuration"
 )
 
-// roundTripFunc is an http.RoundTripper that answers through the function
-// itself.
+// roundTripFunc is an http.RoundTripper that answers through the function itself.
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) {
 	return f(request)
 }
 
-// closeFailingBody is a response body read from its Reader whose Close fails
-// with err.
+// closeFailingBody is a response body read from its Reader whose Close fails with err.
 type closeFailingBody struct {
 	io.Reader
 	err error
@@ -30,8 +28,8 @@ type closeFailingBody struct {
 
 func (b closeFailingBody) Close() error { return b.err }
 
-// TestRequestFailsOnABodyThatCannotBeClosed proves that a response body that
-// cannot be closed fails the call, as one that cannot be read does.
+// TestRequestFailsOnABodyThatCannotBeClosed proves that a response body that cannot be closed fails
+// the call, as one that cannot be read does.
 func TestRequestFailsOnABodyThatCannotBeClosed(t *testing.T) {
 	broken := errors.New("broken")
 	transport := roundTripFunc(func(*http.Request) (*http.Response, error) {
@@ -48,10 +46,9 @@ func TestRequestFailsOnABodyThatCannotBeClosed(t *testing.T) {
 	}
 }
 
-// TestEveryRequestStatesAPIVersion proves that each request path the package
-// sends - an admin call, the user fetch and the JWK Set fetch - states Auth
-// API version 2024-01-01, and that a configured header of the same name never
-// displaces it.
+// TestEveryRequestStatesAPIVersion proves that each request path the package sends - an admin call,
+// the user fetch and the JWK Set fetch - states Auth API version 2024-01-01, and that a configured
+// header of the same name never displaces it.
 func TestEveryRequestStatesAPIVersion(t *testing.T) {
 	competingHeader := configuration.WithHeader("X-Supabase-Api-Version", "2023-01-01")
 

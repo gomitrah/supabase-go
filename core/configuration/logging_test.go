@@ -16,8 +16,8 @@ import (
 	"github.com/supabase/supabase-go/core/configuration"
 )
 
-// capturingHandler retains every record it handles, so tests can assert on
-// emission count, level, message and attributes.
+// capturingHandler retains every record it handles, so tests can assert on emission count, level,
+// message and attributes.
 type capturingHandler struct {
 	records []slog.Record
 }
@@ -101,19 +101,17 @@ func (tr failingTransport) RoundTrip(*http.Request) (*http.Response, error) {
 	return nil, tr.err
 }
 
-// TestWithLoggerLogsTransportFailure proves that the record the transport
-// writes for a round trip that fails names the kind of failure in its error
-// attribute, as timeout, canceled or other, and never holds the failure's own
-// text. The SDK did not write that text, and it can hold what the SDK says it
-// never logs, as the last case's does.
+// TestWithLoggerLogsTransportFailure proves that the record the transport writes for a round trip
+// that fails names the kind of failure in its error attribute, as timeout, canceled or other, and
+// never holds the failure's own text. The SDK did not write that text, and it can hold what the SDK
+// says it never logs, as the last case's does.
 func TestWithLoggerLogsTransportFailure(t *testing.T) {
 	expired, cancelExpired := context.WithDeadline(t.Context(), time.Now().Add(-time.Minute))
 	defer cancelExpired()
 	shuttingDown := errors.New("shutting down")
 	canceled, cancel := context.WithCancelCause(t.Context())
 	cancel(shuttingDown)
-	// Go's response parser quotes a status line that does not parse. This one
-	// holds a token.
+	// Go's response parser quotes a status line that does not parse. This one holds a token.
 	_, malformedStatus := http.ReadResponse(bufio.NewReader(strings.NewReader("HTTP/1.1 200/?access_token=USER_ACCESS_TOKEN\r\n\r\n")), nil)
 	if malformedStatus == nil {
 		t.Fatal("http.ReadResponse parsed the status line, want it to fail")
@@ -125,9 +123,8 @@ func TestWithLoggerLogsTransportFailure(t *testing.T) {
 		failure   error
 		wantError string
 	}{
-		// When the Timeout of an http.Client passes, the request can fail with
-		// this error, which reports no timeout. The deadline the client set on
-		// the request's context has passed.
+		// When the Timeout of an http.Client passes, the request can fail with this error, which
+		// reports no timeout. The deadline the client set on the request's context has passed.
 		{name: "deadline passed", ctx: expired, failure: errors.New("net/http: request canceled"), wantError: "timeout"},
 		{name: "transport timeout", ctx: t.Context(), failure: &net.OpError{Op: "dial", Net: "tcp", Err: os.ErrDeadlineExceeded}, wantError: "timeout"},
 		// A context canceled with a cause fails its request with that cause.
@@ -170,9 +167,9 @@ func TestWithLoggerLogsTransportFailure(t *testing.T) {
 	}
 }
 
-// disabledHandler reports every level disabled and fails the test if an
-// emission reaches Handle anyway, pinning the transport's Enabled guard: a
-// logger that filters out debug costs no attribute construction.
+// disabledHandler reports every level disabled and fails the test if an emission reaches Handle
+// anyway, pinning the transport's Enabled guard: a logger that filters out debug costs no attribute
+// construction.
 type disabledHandler struct {
 	t *testing.T
 }

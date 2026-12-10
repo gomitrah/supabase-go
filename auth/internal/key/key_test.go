@@ -25,8 +25,8 @@ func onlyKey(t *testing.T, document []byte) key.Key {
 	return keys[0]
 }
 
-// splitToken separates a compact JWT into the signing input a signature covers
-// and the decoded signature bytes.
+// splitToken separates a compact JWT into the signing input a signature covers and the decoded
+// signature bytes.
 func splitToken(t *testing.T, jwt string) (signingInput string, signature []byte) {
 	t.Helper()
 	lastDot := strings.LastIndexByte(jwt, '.')
@@ -104,8 +104,8 @@ func TestVerifyWrongKey(t *testing.T) {
 	}
 }
 
-// jwkSetDocumentWith builds a JWK Set document of the signers' JWKs with
-// overrides applied to each, a nil value removing the member.
+// jwkSetDocumentWith builds a JWK Set document of the signers' JWKs with overrides applied to each,
+// a nil value removing the member.
 func jwkSetDocumentWith(t *testing.T, overrides map[string]any, signers ...testkit.Signer) []byte {
 	t.Helper()
 	keys := make([]map[string]any, 0, len(signers))
@@ -158,9 +158,9 @@ func outcome(err error) string {
 	}
 }
 
-// TestVerifyBinding pins the algorithm a key binds from its kty, crv and alg,
-// which the token header must name: a key binding none implemented here is
-// unusable, and a header naming another algorithm does not verify.
+// TestVerifyBinding pins the algorithm a key binds from its kty, crv and alg, which the token
+// header must name: a key binding none implemented here is unusable, and a header naming another
+// algorithm does not verify.
 func TestVerifyBinding(t *testing.T) {
 	p256Signer := testkit.NewES256(t, "kid-1")
 	p384Signer := testkit.NewES384(t, "kid-1")
@@ -206,9 +206,8 @@ func TestVerifyBinding(t *testing.T) {
 	}
 }
 
-// TestVerifyWrongLengthSignatureDoesNotVerify pins that an ECDSA signature
-// verifies at the length of its curve alone: one of another length does not
-// verify, and the key itself stays usable.
+// TestVerifyWrongLengthSignatureDoesNotVerify pins that an ECDSA signature verifies at the length
+// of its curve alone: one of another length does not verify, and the key itself stays usable.
 func TestVerifyWrongLengthSignatureDoesNotVerify(t *testing.T) {
 	signers := map[string]testkit.Signer{
 		"ES256": testkit.NewES256(t, "es"),
@@ -223,8 +222,8 @@ func TestVerifyWrongLengthSignatureDoesNotVerify(t *testing.T) {
 				t.Errorf("Verify (one byte short) = %v, want a signature that does not verify", err)
 			}
 
-			// A zero byte ahead of s leaves r and s the integers they were, so
-			// only its length tells this signature from the token's own.
+			// A zero byte ahead of s leaves r and s the integers they were, so only its length
+			// tells this signature from the token's own.
 			half := len(signature) / 2
 			padded := slices.Concat(signature[:half], []byte{0}, signature[half:])
 			if err := signingKey.Verify(signer.Algorithm(), signingInput, padded); outcome(err) != "does not verify" {
@@ -234,9 +233,8 @@ func TestVerifyWrongLengthSignatureDoesNotVerify(t *testing.T) {
 	}
 }
 
-// TestVerifyES512ExampleFromRFC7515 verifies a signature this codebase did
-// not make: the example JWS of RFC 7515, appendix A.4. Its payload is no claim
-// set, so only Verify can take it.
+// TestVerifyES512ExampleFromRFC7515 verifies a signature this codebase did not make: the example
+// JWS of RFC 7515, appendix A.4. Its payload is no claim set, so only Verify can take it.
 func TestVerifyES512ExampleFromRFC7515(t *testing.T) {
 	// cSpell:disable
 	const (
@@ -255,8 +253,8 @@ func TestVerifyES512ExampleFromRFC7515(t *testing.T) {
 		t.Errorf("Verify: %v, want nil for the example as published", err)
 	}
 
-	// The example's y begins with a zero byte. A publisher that strips it
-	// names the same point, which the key pads back to the width of the curve.
+	// The example's y begins with a zero byte. A publisher that strips it names the same point,
+	// which the key pads back to the width of the curve.
 	fullY, err := base64.RawURLEncoding.DecodeString(y)
 	if err != nil {
 		t.Fatalf("decoding the example's y: %v", err)
@@ -267,18 +265,16 @@ func TestVerifyES512ExampleFromRFC7515(t *testing.T) {
 	}
 }
 
-// TestVerifyES384TokenSignedByNode verifies a signature this codebase did not
-// make: a token that Node.js signed with ES384 through the Web Crypto API.
+// TestVerifyES384TokenSignedByNode verifies a signature this codebase did not make: a token that
+// Node.js signed with ES384 through the Web Crypto API.
 func TestVerifyES384TokenSignedByNode(t *testing.T) {
-	// The two constants are the two lines the script below printed on one
-	// run, as `node fixture.mjs` under Node.js 24.18.0. Each run generates a
-	// new key pair and discards the private key, so a new run replaces both
-	// constants.
+	// The two constants are the two lines the script below printed on one run, as `node
+	// fixture.mjs` under Node.js 24.18.0. Each run generates a new key pair and discards the
+	// private key, so a new run replaces both constants.
 	//
-	// The script signs with the Web Crypto API, the API supabase-js verifies
-	// a token with. Before it prints, it checks the token as getClaims does
-	// there: importKey on the JWK and then verify, both given the algorithm
-	// object the token was signed with.
+	// The script signs with the Web Crypto API, the API supabase-js verifies a token with. Before
+	// it prints, it checks the token as getClaims does there: importKey on the JWK and then verify,
+	// both given the algorithm object the token was signed with.
 	//
 	//	const { subtle } = crypto;
 	//	const algorithm = {
@@ -324,8 +320,8 @@ func TestParseSetMalformed(t *testing.T) {
 	}
 }
 
-// TestParseSetKeysArray pins how ParseSet reads a JSON document by its keys
-// array, and by the lack of one.
+// TestParseSetKeysArray pins how ParseSet reads a JSON document by its keys array, and by the lack
+// of one.
 func TestParseSetKeysArray(t *testing.T) {
 	testCases := []struct {
 		document string

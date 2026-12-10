@@ -12,9 +12,8 @@ import (
 	"github.com/supabase/supabase-go/postgrest"
 )
 
-// ExampleNew customizes the client with the shared functional
-// options from the configuration package: a caller-supplied HTTP client and
-// global headers sent on every request.
+// ExampleNew customizes the client with the shared functional options from the configuration
+// package: a caller-supplied HTTP client and global headers sent on every request.
 func ExampleNew() {
 	client, err := supabase.New(
 		"https://PROJECT_ID.supabase.co",
@@ -26,8 +25,8 @@ func ExampleNew() {
 	// Output: true
 }
 
-// ExampleClient_Database runs a basic Database query for zero or more rows.
-// It requires a reachable Supabase project, so it is compiled but not run by go test.
+// ExampleClient_Database runs a basic Database query for zero or more rows. It requires a reachable
+// Supabase project, so it is compiled but not run by go test.
 func ExampleClient_Database() {
 	type Instrument struct {
 		ID   int    `json:"id"`
@@ -49,8 +48,8 @@ func ExampleClient_Database() {
 	)
 	if err != nil {
 		if postgrestError, ok := errors.AsType[*postgrest.Error](err); ok {
-			// Branch on the stable code, not the message text. When the
-			// database knows the fix it says so in Hint.
+			// Branch on the stable code, not the message text. When the database knows the fix it
+			// says so in Hint.
 			fmt.Println(postgrestError.Code, postgrestError.Hint)
 			return
 		}
@@ -60,10 +59,10 @@ func ExampleClient_Database() {
 	fmt.Println(len(instruments), response.HTTPStatus)
 }
 
-// ExampleClient_Auth verifies an inbound end-user access token and then
-// queries the Database as that user, the composed backend flow: Row Level
-// Security confines the result to the verified user's own rows.
-// It requires a reachable Supabase project, so it is compiled but not run by go test.
+// ExampleClient_Auth verifies an inbound end-user access token and then queries the Database as
+// that user, the composed backend flow: Row Level Security confines the result to the verified
+// user's own rows. It requires a reachable Supabase project, so it is compiled but not run by go
+// test.
 func ExampleClient_Auth() {
 	type PracticeLog struct {
 		UserID string `json:"user_id"`
@@ -76,8 +75,7 @@ func ExampleClient_Auth() {
 		return
 	}
 
-	// The token arrives on an inbound request, for example from its
-	// Authorization: Bearer header.
+	// The token arrives on an inbound request, for example from its Authorization: Bearer header.
 	token := "END_USER_ACCESS_TOKEN"
 
 	verified, err := client.Auth().GetClaims(context.Background(), token)

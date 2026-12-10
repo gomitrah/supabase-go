@@ -8,9 +8,9 @@ import (
 	"github.com/supabase/supabase-go/auth"
 )
 
-// TestAdminRejectsPublishableKey proves the trust boundary from the user's
-// side: admin calls on a publishable-key client are rejected by the server as
-// unauthorized. No account is created, so the address is a fixed literal.
+// TestAdminRejectsPublishableKey proves the trust boundary from the user's side: admin calls on a
+// publishable-key client are rejected by the server as unauthorized. No account is created, so the
+// address is a fixed literal.
 func TestAdminRejectsPublishableKey(t *testing.T) {
 	admin := newAuthClient(t).Admin()
 

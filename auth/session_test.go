@@ -19,15 +19,14 @@ import (
 	"github.com/supabase/supabase-go/core/configuration"
 )
 
-// expiresSoon is a token lifetime inside the expiry margin, and
-// expiredAlready one already past.
+// expiresSoon is a token lifetime inside the expiry margin, and expiredAlready one already past.
 const (
 	expiresSoon    = 10 * time.Second
 	expiredAlready = -time.Minute
 )
 
-// scriptedError is an error answer a test scripts the server to send and then
-// expects back as an *auth.Error.
+// scriptedError is an error answer a test scripts the server to send and then expects back as an
+// *auth.Error.
 type scriptedError struct {
 	status  int
 	code    string
@@ -58,14 +57,12 @@ var (
 	samePassword       = scriptedError{http.StatusUnprocessableEntity, "same_password", "New password should be different from the old password."}
 )
 
-// answer returns the scripted answer that sends e as the server's versioned
-// error body.
+// answer returns the scripted answer that sends e as the server's versioned error body.
 func (e scriptedError) answer() answer {
 	return answer{status: e.status, body: fmt.Sprintf(`{"code":%q,"message":%q}`, e.code, e.message)}
 }
 
-// assertServerError asserts err carries want as an *auth.Error, with its
-// status, code and message.
+// assertServerError asserts err carries want as an *auth.Error, with its status, code and message.
 func assertServerError(t *testing.T, err error, want scriptedError) {
 	t.Helper()
 	var serverError *auth.Error
@@ -79,8 +76,7 @@ func assertServerError(t *testing.T, err error, want scriptedError) {
 	}
 }
 
-// assertSignedOut asserts session has ended as signed out, holding neither
-// token nor user.
+// assertSignedOut asserts session has ended as signed out, holding neither token nor user.
 func assertSignedOut(t *testing.T, session *auth.Session) {
 	t.Helper()
 	if accessToken, err := session.AccessToken(t.Context()); accessToken != "" || !errors.Is(err, auth.ErrSignedOut) {
@@ -91,9 +87,9 @@ func assertSignedOut(t *testing.T, session *auth.Session) {
 	}
 }
 
-// assertRecovers asserts session, whose expired token the server has so far
-// refused to refresh, is still live: once the server answers, a read
-// refreshes and the session holds the second minted token.
+// assertRecovers asserts session, whose expired token the server has so far refused to refresh, is
+// still live: once the server answers, a read refreshes and the session holds the second minted
+// token.
 func assertRecovers(t *testing.T, server *sessionServer, session *auth.Session) {
 	t.Helper()
 	server.script(tokenPath, answer{status: http.StatusOK})
@@ -107,8 +103,8 @@ func assertRecovers(t *testing.T, server *sessionServer, session *auth.Session) 
 	assertHoldsMinted(t, server, session, 1)
 }
 
-// assertRefreshGrant asserts request is a refresh_token grant presenting
-// refreshToken and no bearer.
+// assertRefreshGrant asserts request is a refresh_token grant presenting refreshToken and no
+// bearer.
 func assertRefreshGrant(t *testing.T, request recordedRequest, refreshToken string) {
 	t.Helper()
 	wantBody := `{"refresh_token":"` + refreshToken + `"}`
@@ -234,8 +230,8 @@ func TestAccessTokenReportsAStoreThatCannotBeSaved(t *testing.T) {
 }
 
 func TestSignOutReportsAStoreThatCannotBeSaved(t *testing.T) {
-	// Each case signs in inside the expiry margin, so the sign-out refreshes
-	// first, and the store then fails to save the renewed session.
+	// Each case signs in inside the expiry margin, so the sign-out refreshes first, and the store
+	// then fails to save the renewed session.
 	persistedInsideMargin := func(t *testing.T) (*sessionServer, *auth.Session, *recordingStore) {
 		t.Helper()
 		server := newSessionServer(t)
@@ -366,8 +362,8 @@ func TestCanceledRefreshFailsOnlyItsStarter(t *testing.T) {
 	assertHoldsMinted(t, server, session, 1)
 }
 
-// panickingTransport panics on every round trip while armed, and otherwise
-// sends the request through the default transport.
+// panickingTransport panics on every round trip while armed, and otherwise sends the request
+// through the default transport.
 type panickingTransport struct {
 	armed atomic.Bool
 }
@@ -590,8 +586,8 @@ func TestStoreWritesFollowCommitOrder(t *testing.T) {
 		t.Errorf("RefreshToken() while the first refresh's write is held = %q, want refresh-2 already committed", session.RefreshToken())
 	}
 
-	// While the first refresh's write is held, a reader with time left
-	// returns at once with the committed token.
+	// While the first refresh's write is held, a reader with time left returns at once with the
+	// committed token.
 	read := make(chan string, 1)
 	go func() {
 		accessToken, err := session.AccessToken(t.Context())

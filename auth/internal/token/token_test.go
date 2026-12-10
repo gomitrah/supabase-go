@@ -77,8 +77,8 @@ func TestDecodeMalformed(t *testing.T) {
 	}
 }
 
-// claimsOf builds a token carrying claims and parses them back out, so a case
-// exercises the full wire round trip.
+// claimsOf builds a token carrying claims and parses them back out, so a case exercises the full
+// wire round trip.
 func claimsOf(t *testing.T, claims map[string]any) token.Claims {
 	t.Helper()
 	decoded, err := token.Decode(testkit.CraftToken(t, "ES256", "key-1", claims))
@@ -200,8 +200,8 @@ func TestClaimsAudienceCopied(t *testing.T) {
 }
 
 func TestClaimsPayloadNotJSON(t *testing.T) {
-	// A structurally valid token whose payload decodes but is not a JSON
-	// object: Decode succeeds, Claims must fail.
+	// A structurally valid token whose payload decodes but is not a JSON object: Decode succeeds,
+	// Claims must fail.
 	jwt := base64URL([]byte(`{"alg":"ES256"}`)) + "." + base64URL([]byte("not json")) + "." + base64URL([]byte("sig"))
 	decoded, err := token.Decode(jwt)
 	if err != nil {
@@ -233,8 +233,8 @@ func TestClaimsMissingNotBefore(t *testing.T) {
 }
 
 func TestClaimsNotBeforeNotANumber(t *testing.T) {
-	// An nbf that is not a number names no time to judge the token against:
-	// Claims must fail rather than read the token as carrying none.
+	// An nbf that is not a number names no time to judge the token against: Claims must fail rather
+	// than read the token as carrying none.
 	decoded, err := token.Decode(testkit.CraftToken(t, "ES256", "key-1", map[string]any{
 		"exp": int64(1_800_000_000),
 		"nbf": "tomorrow",

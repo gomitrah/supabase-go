@@ -11,17 +11,15 @@ import (
 	"github.com/supabase/supabase-go/integration-testing/testkit"
 )
 
-// definitiveRefreshCodes are the codes the server answers a refresh of a
-// revoked session with, its choice between them being its own.
+// definitiveRefreshCodes are the codes the server answers a refresh of a revoked session with, its
+// choice between them being its own.
 var definitiveRefreshCodes = []string{"refresh_token_not_found", "session_not_found", "session_expired", "refresh_token_already_used"}
 
-// TestRefreshAfterRevocation is the boundary between the project and a
-// signed-in user: the project revokes a session with the secret key and the
-// user's Session observes it. A refresh is rejected definitively while the
-// unexpired access token still reads, a bare SignOut of a revoked session is
-// refused, its session kept for the local sign-out that then ends it, and
-// WithOthersScope surfaces the same answer as the error it is, leaving its
-// session live.
+// TestRefreshAfterRevocation is the boundary between the project and a signed-in user: the project
+// revokes a session with the secret key and the user's Session observes it. A refresh is rejected
+// definitively while the unexpired access token still reads, a bare SignOut of a revoked session is
+// refused, its session kept for the local sign-out that then ends it, and WithOthersScope surfaces
+// the same answer as the error it is, leaving its session live.
 func TestRefreshAfterRevocation(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	user := testkit.SignUpUser(t, projectURL, apiKey)

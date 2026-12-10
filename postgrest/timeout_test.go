@@ -15,14 +15,13 @@ import (
 	"github.com/supabase/supabase-go/postgrest/internal/testkit"
 )
 
-// TestCollectHonorsClientTimeout pins the construction-time request timeout
-// end to end through Collect: a client built with http.Client.Timeout gives
-// up on a stalled server, surfacing an error that reports itself as a
-// timeout through both idiomatic detection routes. The handler blocks until
-// the test finishes, so the only way Collect can return is the deadline -
-// no wall-clock assertions are needed. Automatic retries are disabled so the
-// first timed-out attempt surfaces immediately: a per-attempt timeout is
-// otherwise retryable, and the re-sends would sleep through real backoff.
+// TestCollectHonorsClientTimeout pins the construction-time request timeout end to end through
+// Collect: a client built with http.Client.Timeout gives up on a stalled server, surfacing an error
+// that reports itself as a timeout through both idiomatic detection routes. The handler blocks
+// until the test finishes, so the only way Collect can return is the deadline - no wall-clock
+// assertions are needed. Automatic retries are disabled so the first timed-out attempt surfaces
+// immediately: a per-attempt timeout is otherwise retryable, and the re-sends would sleep through
+// real backoff.
 func TestCollectHonorsClientTimeout(t *testing.T) {
 	release := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
@@ -50,8 +49,8 @@ func TestCollectHonorsClientTimeout(t *testing.T) {
 	if err == nil {
 		t.Fatal("Collect succeeded, want a timeout error")
 	}
-	// The documented contract: Client.Do returns a *url.Error whose Timeout
-	// method reports true when the request timed out.
+	// The documented contract: Client.Do returns a *url.Error whose Timeout method reports true
+	// when the request timed out.
 	var urlError *url.Error
 	if !errors.As(err, &urlError) {
 		t.Fatalf("want *url.Error in the chain, got %T: %v", err, err)

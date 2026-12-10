@@ -12,9 +12,8 @@ import (
 	"github.com/supabase/supabase-go/postgrest"
 )
 
-// TestNewValidationPropagates pins that New surfaces the configuration
-// package's sentinels unchanged, so callers match them with errors.Is as the
-// doc comment promises.
+// TestNewValidationPropagates pins that New surfaces the configuration package's sentinels
+// unchanged, so callers match them with errors.Is as the doc comment promises.
 func TestNewValidationPropagates(t *testing.T) {
 	if _, err := supabase.New("", "k"); !errors.Is(err, configuration.ErrMissingURL) {
 		t.Fatalf("want ErrMissingURL, got %v", err)
@@ -24,9 +23,8 @@ func TestNewValidationPropagates(t *testing.T) {
 	}
 }
 
-// TestAuthAccessorReturnsStableHandle pins that Auth hands back the one
-// handle New constructed, identical across calls, keeping domain navigation
-// context-free and error-free.
+// TestAuthAccessorReturnsStableHandle pins that Auth hands back the one handle New constructed,
+// identical across calls, keeping domain navigation context-free and error-free.
 func TestAuthAccessorReturnsStableHandle(t *testing.T) {
 	client, err := supabase.New("https://PROJECT_ID.supabase.co", "API_KEY")
 	if err != nil {
@@ -41,14 +39,12 @@ func TestAuthAccessorReturnsStableHandle(t *testing.T) {
 	}
 }
 
-// traceMarker is the context key stampingTransport reads the test's marker
-// value through.
+// traceMarker is the context key stampingTransport reads the test's marker value through.
 type traceMarker struct{}
 
-// stampingTransport simulates an instrumented transport such as
-// otelhttp.NewTransport: it reads a value from the request's context and
-// writes it to the wire as the traceparent header, delegating the round trip
-// to the default transport. It clones before writing, honoring the
+// stampingTransport simulates an instrumented transport such as otelhttp.NewTransport: it reads a
+// value from the request's context and writes it to the wire as the traceparent header, delegating
+// the round trip to the default transport. It clones before writing, honoring the
 // [http.RoundTripper] contract that the request is never mutated.
 type stampingTransport struct{}
 
@@ -60,13 +56,12 @@ func (stampingTransport) RoundTrip(request *http.Request) (*http.Response, error
 	return http.DefaultTransport.RoundTrip(request)
 }
 
-// TestInjectedTransportReceivesCallContext pins the trace-propagation
-// contract the sdk-compliance manifest claims: every call's context reaches
-// the transport injected through WithHTTPClient, and headers stamped there
-// reach the wire, through both composed domains of one root client. This is
-// exactly what an OpenTelemetry otelhttp transport does - read the active
-// span from the request context, write the traceparent header - simulated
-// here without the dependency so the guarantee stays pinned in the unit tests.
+// TestInjectedTransportReceivesCallContext pins the trace-propagation contract the sdk-compliance
+// manifest claims: every call's context reaches the transport injected through WithHTTPClient, and
+// headers stamped there reach the wire, through both composed domains of one root client. This is
+// exactly what an OpenTelemetry otelhttp transport does - read the active span from the request
+// context, write the traceparent header - simulated here without the dependency so the guarantee
+// stays pinned in the unit tests.
 func TestInjectedTransportReceivesCallContext(t *testing.T) {
 	received := map[string]string{}
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {

@@ -1,24 +1,20 @@
-// Command commentchecker validates the external URLs in the comments of the
-// repository's published Go source files. Every URL must use HTTPS, sit on an
-// allowed domain, resolve to an HTTP 200 HTML document within two permanent
-// (301 or 308) redirect hops and, when the URL carries a fragment, name an id
-// present in that document.
+// Command commentchecker validates the external URLs in the comments of the repository's published
+// Go source files. Every URL must use HTTPS, sit on an allowed domain, resolve to an HTTP 200 HTML
+// document within two permanent (301 or 308) redirect hops and, when the URL carries a fragment,
+// name an id present in that document.
 //
-// The module directories given as arguments are walked for .go files,
-// skipping test files, internal and testdata directories and nested modules.
-// A URL listed as ignored in the configuration is skipped without any
-// checks, and an ignored URL that matches no URL in the comments is itself a
-// failure. Each remaining URL is fetched at most once per run, keyed by the
-// URL stripped of its query and fragment, with each fetch announced on
-// standard output. A fetch answered with HTTP 429 from a domain the
-// configuration lists as rate limited is tolerated: the rate limiting is
-// announced, surfaced as a warning annotation when running in GitHub Actions
-// and the URL passes unverified. A 429 from any other domain is a failure.
-// Every failing URL occurrence is reported to standard error with its file
-// path and line number, and any failure exits non-zero.
+// The module directories given as arguments are walked for .go files, skipping test files, internal
+// and testdata directories and nested modules. A URL listed as ignored in the configuration is
+// skipped without any checks, and an ignored URL that matches no URL in the comments is itself a
+// failure. Each remaining URL is fetched at most once per run, keyed by the URL stripped of its
+// query and fragment, with each fetch announced on standard output. A fetch answered with HTTP 429
+// from a domain the configuration lists as rate limited is tolerated: the rate limiting is
+// announced, surfaced as a warning annotation when running in GitHub Actions and the URL passes
+// unverified. A 429 from any other domain is a failure. Every failing URL occurrence is reported to
+// standard error with its file path and line number, and any failure exits non-zero.
 //
-// The repository entry point is ./scripts/comment-check.sh, which passes the
-// go.work workspace modules and the committed configuration:
+// The repository entry point is ./scripts/comment-check.sh, which passes the go.work workspace
+// modules and the committed configuration:
 //
 //	commentchecker -configuration comment-checker.yaml <module-directory> ...
 package main
@@ -38,18 +34,17 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// configuration mirrors the YAML configuration file: the fully-qualified
-// domain names the checker may probe with HTTP GET requests, the domains
-// whose rate limiting is tolerated and the URLs excused from checking.
+// configuration mirrors the YAML configuration file: the fully-qualified domain names the checker
+// may probe with HTTP GET requests, the domains whose rate limiting is tolerated and the URLs
+// excused from checking.
 type configuration struct {
 	AllowedDomains     []string `yaml:"allowed-domains"`
 	RateLimitedDomains []string `yaml:"rate-limited-domains"`
 	IgnoredURLs        []string `yaml:"ignored-urls"`
 }
 
-// policy is the parsed configuration: the domains the prober may GET, the
-// domains whose HTTP 429 responses are tolerated and the ignored URLs
-// (matched exactly as written in a comment).
+// policy is the parsed configuration: the domains the prober may GET, the domains whose HTTP 429
+// responses are tolerated and the ignored URLs (matched exactly as written in a comment).
 type policy struct {
 	allowedDomains     map[string]struct{}
 	rateLimitedDomains map[string]struct{}
@@ -69,9 +64,9 @@ func main() {
 	}
 }
 
-// run returns the first configuration or file-system error, or an error
-// summarizing the problems found - failing URL occurrences or stale ignored
-// URLs - after every check has run and every problem printed.
+// run returns the first configuration or file-system error, or an error summarizing the problems
+// found - failing URL occurrences or stale ignored URLs - after every check has run and every
+// problem printed.
 func run(configurationPath string, moduleDirectories []string) error {
 	checkPolicy, err := loadPolicy(configurationPath)
 	if err != nil {
@@ -152,10 +147,9 @@ func run(configurationPath string, moduleDirectories []string) error {
 	return nil
 }
 
-// loadPolicy reads the configuration file, lowercasing domains and keeping
-// ignored URLs exact. An unknown configuration key, an empty allowed-domains
-// list and a rate-limited domain missing from allowed-domains are all errors,
-// while the rate-limited and ignored lists may be absent or empty.
+// loadPolicy reads the configuration file, lowercasing domains and keeping ignored URLs exact. An
+// unknown configuration key, an empty allowed-domains list and a rate-limited domain missing from
+// allowed-domains are all errors, while the rate-limited and ignored lists may be absent or empty.
 func loadPolicy(configurationPath string) (policy, error) {
 	configurationBytes, err := os.ReadFile(configurationPath)
 	if err != nil {
@@ -191,18 +185,16 @@ func loadPolicy(configurationPath string) (policy, error) {
 	return loaded, nil
 }
 
-// GitHub Actions workflow commands require percent, carriage return and line
-// feed escaped everywhere, with colons and commas additionally escaped inside
-// property values.
+// GitHub Actions workflow commands require percent, carriage return and line feed escaped
+// everywhere, with colons and commas additionally escaped inside property values.
 var (
 	annotationMessageEscaper  = strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A")
 	annotationPropertyEscaper = strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A", ":", "%3A", ",", "%2C")
 )
 
-// emitGitHubWarnings prints a GitHub Actions warning workflow command for
-// each occurrence, attaching an annotation to the occurrence's file and line
-// in the run's web UI. Outside GitHub Actions (the GITHUB_ACTIONS environment
-// variable is not "true") it prints nothing.
+// emitGitHubWarnings prints a GitHub Actions warning workflow command for each occurrence,
+// attaching an annotation to the occurrence's file and line in the run's web UI. Outside GitHub
+// Actions (the GITHUB_ACTIONS environment variable is not "true") it prints nothing.
 func emitGitHubWarnings(occurrences []urlOccurrence) {
 	if os.Getenv("GITHUB_ACTIONS") != "true" {
 		return

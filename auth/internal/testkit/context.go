@@ -7,17 +7,17 @@ import (
 	"time"
 )
 
-// WaitObservingContext is a [context.Context] that observes the first time its
-// Done channel is asked for, which a call that blocks on the context does as
-// it starts to wait. Construct with [NewWaitObservingContext].
+// WaitObservingContext is a [context.Context] that observes the first time its Done channel is
+// asked for, which a call that blocks on the context does as it starts to wait. Construct with
+// [NewWaitObservingContext].
 type WaitObservingContext struct {
 	context.Context
 	once    sync.Once
 	waiting chan struct{}
 }
 
-// NewWaitObservingContext returns a [WaitObservingContext] whose values,
-// deadline and cancellation are parent's.
+// NewWaitObservingContext returns a [WaitObservingContext] whose values, deadline and cancellation
+// are parent's.
 func NewWaitObservingContext(parent context.Context) *WaitObservingContext {
 	return &WaitObservingContext{Context: parent, waiting: make(chan struct{})}
 }
@@ -28,8 +28,8 @@ func (c *WaitObservingContext) Done() <-chan struct{} {
 	return c.Context.Done()
 }
 
-// AwaitWaiting returns once a call has asked for ctx's Done channel, and fails
-// the test if none has within five seconds.
+// AwaitWaiting returns once a call has asked for ctx's Done channel, and fails the test if none has
+// within five seconds.
 func AwaitWaiting(t *testing.T, ctx *WaitObservingContext) {
 	t.Helper()
 	select {

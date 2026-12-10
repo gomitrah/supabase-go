@@ -13,35 +13,33 @@ import (
 	"golang.org/x/net/html"
 )
 
-// maximumRedirectHops is how many permanent redirects a fetch may follow
-// before it fails.
+// maximumRedirectHops is how many permanent redirects a fetch may follow before it fails.
 const maximumRedirectHops = 2
 
 // probeUserAgent identifies this tool to the sites it probes.
 const probeUserAgent = "supabase-go-commentchecker (+https://github.com/supabase/supabase-go)"
 
-// probeOutcome is the shared result of fetching one URL (query and fragment
-// stripped): a failure that applies to every occurrence of that URL, a rate
-// limiting that leaves the URL unverified or the set of id attribute values
-// in the resolved HTML document against which each occurrence's fragment is
-// checked.
+// probeOutcome is the shared result of fetching one URL (query and fragment stripped): a failure
+// that applies to every occurrence of that URL, a rate limiting that leaves the URL unverified or
+// the set of id attribute values in the resolved HTML document against which each occurrence's
+// fragment is checked.
 type probeOutcome struct {
 	failure     string
 	rateLimited bool
 	documentIDs map[string]struct{}
 }
 
-// prober fetches URLs sequentially and remembers every outcome, so a URL is
-// fetched at most once per run however many comments mention it.
+// prober fetches URLs sequentially and remembers every outcome, so a URL is fetched at most once
+// per run however many comments mention it.
 type prober struct {
 	client      *http.Client
 	checkPolicy policy
 	outcomes    map[string]probeOutcome
 }
 
-// newProber returns a prober enforcing the given policy: it GETs only HTTPS
-// URLs on the allowed domains, follows at most maximumRedirectHops permanent
-// redirects and tolerates HTTP 429 from the rate limited domains.
+// newProber returns a prober enforcing the given policy: it GETs only HTTPS URLs on the allowed
+// domains, follows at most maximumRedirectHops permanent redirects and tolerates HTTP 429 from the
+// rate limited domains.
 func newProber(checkPolicy policy) *prober {
 	p := &prober{
 		checkPolicy: checkPolicy,
@@ -54,13 +52,11 @@ func newProber(checkPolicy policy) *prober {
 	return p
 }
 
-// check validates one URL. It returns a failure reason when a check fails, or
-// rateLimited true when the fetch answered HTTP 429 from a domain listed as
-// rate limited, leaving the URL unverified with its fragment unchecked.
-// Checks run in order - HTTPS, allowed domain, fetch reaching HTTP 200, HTML
-// document, fragment id - and the first failing check ends the run for that
-// URL. The fetch is shared across occurrences through the outcome cache,
-// while the fragment check runs per URL.
+// check validates one URL. It returns a failure reason when a check fails, or rateLimited true when
+// the fetch answered HTTP 429 from a domain listed as rate limited, leaving the URL unverified with
+// its fragment unchecked. Checks run in order - HTTPS, allowed domain, fetch reaching HTTP 200,
+// HTML document, fragment id - and the first failing check ends the run for that URL. The fetch is
+// shared across occurrences through the outcome cache, while the fragment check runs per URL.
 func (p *prober) check(rawURL string) (failureReason string, rateLimited bool) {
 	parsedURL, err := url.Parse(rawURL)
 	if err != nil {
@@ -89,8 +85,7 @@ func (p *prober) fetchCount() int {
 	return len(p.outcomes)
 }
 
-// rateLimitedCount reports how many fetched URLs answered HTTP 429 and were
-// left unverified.
+// rateLimitedCount reports how many fetched URLs answered HTTP 429 and were left unverified.
 func (p *prober) rateLimitedCount() int {
 	count := 0
 	for _, outcome := range p.outcomes {
@@ -101,8 +96,8 @@ func (p *prober) rateLimitedCount() int {
 	return count
 }
 
-// validateTarget applies the checks that need no request: the URL must use
-// HTTPS and its domain must be in the allowed set.
+// validateTarget applies the checks that need no request: the URL must use HTTPS and its domain
+// must be in the allowed set.
 func (p *prober) validateTarget(target *url.URL) error {
 	if target.Scheme != "https" {
 		return fmt.Errorf("URL scheme is %q, not https", target.Scheme)
@@ -114,10 +109,9 @@ func (p *prober) validateTarget(target *url.URL) error {
 	return nil
 }
 
-// checkRedirect enforces the redirect policy on each hop the client is about
-// to follow: at most maximumRedirectHops hops, each caused by a permanent
-// redirect status (301 or 308) and each landing on a target that passes
-// validateTarget.
+// checkRedirect enforces the redirect policy on each hop the client is about to follow: at most
+// maximumRedirectHops hops, each caused by a permanent redirect status (301 or 308) and each
+// landing on a target that passes validateTarget.
 func (p *prober) checkRedirect(request *http.Request, via []*http.Request) error {
 	if len(via) > maximumRedirectHops {
 		return fmt.Errorf("more than %d redirect hops", maximumRedirectHops)
@@ -129,10 +123,9 @@ func (p *prober) checkRedirect(request *http.Request, via []*http.Request) error
 	return p.validateTarget(request.URL)
 }
 
-// fetchOnce returns the cached outcome for the URL with its query and
-// fragment stripped, fetching only on first sight of that stripped URL and
-// announcing each fetch, and any tolerated rate limiting, on standard output
-// as progress.
+// fetchOnce returns the cached outcome for the URL with its query and fragment stripped, fetching
+// only on first sight of that stripped URL and announcing each fetch, and any tolerated rate
+// limiting, on standard output as progress.
 func (p *prober) fetchOnce(parsedURL *url.URL) probeOutcome {
 	strippedURL := *parsedURL
 	strippedURL.RawQuery = ""
@@ -153,10 +146,9 @@ func (p *prober) fetchOnce(parsedURL *url.URL) probeOutcome {
 	return outcome
 }
 
-// fetch GETs the URL and returns one of: the failure reason, a rate limited
-// marker (HTTP 429 with rateLimitTolerated true, the one tolerated non-200
-// status) or the id attribute values of the HTML document the URL resolves
-// to.
+// fetch GETs the URL and returns one of: the failure reason, a rate limited marker (HTTP 429 with
+// rateLimitTolerated true, the one tolerated non-200 status) or the id attribute values of the HTML
+// document the URL resolves to.
 func (p *prober) fetch(fetchURL string, rateLimitTolerated bool) probeOutcome {
 	request, err := http.NewRequest(http.MethodGet, fetchURL, nil)
 	if err != nil {
@@ -195,8 +187,8 @@ func (p *prober) fetch(fetchURL string, rateLimitTolerated bool) probeOutcome {
 	return probeOutcome{documentIDs: elementIDs(documentRoot)}
 }
 
-// elementIDs collects the value of every id attribute in the document - the
-// targets a URL fragment can resolve to.
+// elementIDs collects the value of every id attribute in the document - the targets a URL fragment
+// can resolve to.
 func elementIDs(documentRoot *html.Node) map[string]struct{} {
 	ids := make(map[string]struct{})
 	for node := range documentRoot.Descendants() {

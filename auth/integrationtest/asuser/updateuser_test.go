@@ -9,9 +9,9 @@ import (
 	"github.com/supabase/supabase-go/integration-testing/testkit"
 )
 
-// TestUpdateUser changes a signed-in user's metadata through the session,
-// which replaces its profile and tells its listeners, and then their password
-// through the client, after which only the new password signs in.
+// TestUpdateUser changes a signed-in user's metadata through the session, which replaces its
+// profile and tells its listeners, and then their password through the client, after which only the
+// new password signs in.
 func TestUpdateUser(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	user := testkit.SignUpUser(t, projectURL, apiKey)
@@ -64,9 +64,9 @@ func TestUpdateUser(t *testing.T) {
 	assertServerError(t, stale, err, http.StatusBadRequest, "invalid_credentials")
 }
 
-// TestUpdateUserEmailWaitsOnConfirmation moves a signed-in user to a new
-// address, which waits on confirmation: the profile the result and the
-// session hold keeps the old address, with the new one in NewEmail.
+// TestUpdateUserEmailWaitsOnConfirmation moves a signed-in user to a new address, which waits on
+// confirmation: the profile the result and the session hold keeps the old address, with the new one
+// in NewEmail.
 func TestUpdateUserEmailWaitsOnConfirmation(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	user := testkit.SignUpUser(t, projectURL, apiKey)

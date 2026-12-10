@@ -1,7 +1,6 @@
-// Package asuser exercises the auth module against the live local Supabase
-// stack that scripts/integration-test.sh starts, as a signed-in user: every
-// client here holds the publishable key, and the secret key is absent from the
-// package's environment.
+// Package asuser exercises the auth module against the live local Supabase stack that
+// scripts/integration-test.sh starts, as a signed-in user: every client here holds the publishable
+// key, and the secret key is absent from the package's environment.
 package asuser
 
 import (
@@ -26,8 +25,8 @@ func newAuthClient(t *testing.T) *auth.Client {
 	return client
 }
 
-// assertServerError asserts that err is an *auth.Error carrying status and
-// code, and that result, the value returned beside it, is nil.
+// assertServerError asserts that err is an *auth.Error carrying status and code, and that result,
+// the value returned beside it, is nil.
 func assertServerError[T any](t *testing.T, result *T, err error, status int, code string) {
 	t.Helper()
 	var serverError *auth.Error
@@ -36,8 +35,8 @@ func assertServerError[T any](t *testing.T, result *T, err error, status int, co
 	}
 }
 
-// tokenAlgorithm returns the alg from a JWT's header, so a test can assert the
-// local stack signs access tokens asymmetrically.
+// tokenAlgorithm returns the alg from a JWT's header, so a test can assert the local stack signs
+// access tokens asymmetrically.
 func tokenAlgorithm(t *testing.T, token string) string {
 	t.Helper()
 	parts := strings.Split(token, ".")
@@ -57,13 +56,12 @@ func tokenAlgorithm(t *testing.T, token string) string {
 	return header.Algorithm
 }
 
-// tamperSignature flips one character of a JWT's signature, leaving it
-// structurally valid but cryptographically invalid. This is a simplistic
-// mutation, as it modifies the base64 encoding of the underlying raw signature,
-// therefore "structurally valid" means that the three-part JWT remains validly
-// formed ([Header].[Payload].[Signature]) and that the third part (Signature)
-// remains valid base64 which when decoded has a different first byte in the
-// raw, binary cryptographic hash.
+// tamperSignature flips one character of a JWT's signature, leaving it structurally valid but
+// cryptographically invalid. This is a simplistic mutation, as it modifies the base64 encoding of
+// the underlying raw signature, therefore "structurally valid" means that the three-part JWT
+// remains validly formed ([Header].[Payload].[Signature]) and that the third part (Signature)
+// remains valid base64 which when decoded has a different first byte in the raw, binary
+// cryptographic hash.
 func tamperSignature(token string) string {
 	lastDot := strings.LastIndexByte(token, '.')
 	signature := []byte(token[lastDot+1:])

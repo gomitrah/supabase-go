@@ -45,8 +45,8 @@ func (r *eventRecorder) names() []auth.SessionEventName {
 	return names
 }
 
-// recordEvents adds a recorder to session as a listener, removing it when
-// the test ends, and returns it.
+// recordEvents adds a recorder to session as a listener, removing it when the test ends, and
+// returns it.
 func recordEvents(t *testing.T, session *auth.Session) *eventRecorder {
 	t.Helper()
 	recorder := &eventRecorder{}
@@ -54,8 +54,8 @@ func recordEvents(t *testing.T, session *auth.Session) *eventRecorder {
 	return recorder
 }
 
-// assertEvents asserts that, once every delivery in flight has finished,
-// recorder has received exactly the events named, in order.
+// assertEvents asserts that, once every delivery in flight has finished, recorder has received
+// exactly the events named, in order.
 func assertEvents(t *testing.T, recorder *eventRecorder, want ...auth.SessionEventName) {
 	t.Helper()
 	synctest.Wait()
@@ -64,8 +64,8 @@ func assertEvents(t *testing.T, recorder *eventRecorder, want ...auth.SessionEve
 	}
 }
 
-// assertSignedOutEvent asserts the last event recorder received is
-// SessionEventSignedOut carrying reason.
+// assertSignedOutEvent asserts the last event recorder received is SessionEventSignedOut carrying
+// reason.
 func assertSignedOutEvent(t *testing.T, recorder *eventRecorder, reason auth.SignOutReason) {
 	t.Helper()
 	synctest.Wait()
@@ -84,8 +84,7 @@ func assertSignedOutEvent(t *testing.T, recorder *eventRecorder, reason auth.Sig
 	}
 }
 
-// synchronizedBuffer is a bytes.Buffer safe for concurrent writes, the sink of
-// a test's logger.
+// synchronizedBuffer is a bytes.Buffer safe for concurrent writes, the sink of a test's logger.
 type synchronizedBuffer struct {
 	mutex  sync.Mutex
 	buffer bytes.Buffer

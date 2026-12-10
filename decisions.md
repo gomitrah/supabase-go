@@ -634,13 +634,13 @@ Resolution is the only preference any builder writes, so the model carries one r
 `RPC[T](function)` is inert until a result shape is chosen - `Rows` for a set decoded per row, `Value` for one JSON value decoded whole - while `RPCVoid(function)` is the shapeless entry for a function returning nothing.
 `Arguments` chains the inputs, and omitting it runs the function on its defaults.
 Every call is a POST by default, and `ReadOnly` refines a `Rows` or `Value` call into a GET when its arguments can travel as query parameters.
-No RPC type carries filters, ordering or write verbs.
+No RPC type embeds `FilterBuilder`.
 
 **Why**:  
 The sibling SDKs return one undifferentiated builder from `rpc` and leave the caller to decode whatever comes back. Declaring the shape up front makes the returned type offer only the operations that shape supports, so decoding a scalar as rows or reading a void call back is unrepresentable rather than a runtime error.
-POST is the bare default because it calls every function, so such a call makes no read-only claim to get wrong, where a read-only default would fail against every volatile function. `ReadOnly` is thus the opt-in claim, matching PostgREST's rule that GET is the conditional privilege earned by not writing.
+POST is the bare default because it calls every function, so such a call makes no read-only claim to get wrong, where a read-only default would fail against every function that writes. `ReadOnly` is thus the opt-in claim, matching PostgREST's rule that GET is the conditional privilege earned by not writing.
 `RPCVoid` is separate and non-generic because a function returning nothing has no result type or shape to name, so a forced type argument and mode call would carry no information.
-No type embeds the filter builder because the rpc endpoint has no filter or write surface, so embedding it would compile calls the server always rejects.
+`FilterBuilder` carries `Update` and `Delete`, and the rpc endpoint takes neither a PATCH nor a DELETE, so embedding it would compile calls the server always rejects.
 
 ## Whole-body decoding, row decoding and execution are three separate sealed interfaces
 

@@ -1012,7 +1012,8 @@ func TestFiltersWithReserved(t *testing.T) {
 
 	for _, testCase := range reservedValues {
 		for _, testFilter := range testFilters {
-			// There is no way to use an empty value on IN, so that case and filter combination is not run.
+			// There is no way to use an empty value on IN, so that case and filter combination is
+			// not run.
 			if !(testCase.name == "empty" && testFilter.name == "In") {
 				t.Run(testCase.name+" via "+testFilter.name, func(t *testing.T) {
 					rows, response, err := postgrest.Collect(

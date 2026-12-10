@@ -89,8 +89,9 @@ for module in ${workspace_modules}; do
     "${toolbin}/reflectvaluecompare" ./...
     run_gosec $(module_package_dirs)
     "${toolbin}/revive" -config "${revive_config}" -set_exit_status $(module_package_dirs)
-    # sdkchecker's analyzers apply to the published modules' non-test files.
-    "${toolbin}/sdkchecker" -test=false ./...
+    # Every sdkchecker analyzer but commentwidth applies to the published
+    # modules' non-test files. commentwidth runs last, across every module.
+    "${toolbin}/sdkchecker" -test=false -commentwidth=false ./...
   )
 done
 
@@ -140,6 +141,22 @@ diagnostics="$(find . \( -path './.*' -o -name node_modules -o -name user.transi
 if [ -n "${diagnostics}" ]; then
   echo "gopls check found:"
   echo "${diagnostics}"
+  exit 1
+fi
+
+# sdkchecker's commentwidth analyzer applies to every Go file in every module,
+# test files included, so it also visits the two modules no loop above does:
+# telemetrytest and the tool module. A module with findings does not stop the
+# check of the next, so one run reports every line.
+echo "==> repository-wide comment width check"
+comment_width_status=0
+for module in ${workspace_modules}; do
+  (cd "${module}" && "${toolbin}/sdkchecker" -commentwidth ./...) || comment_width_status=1
+done
+for module in $(enumerate_consumer_shaped_modules) tools/go; do
+  (cd "${module}" && GOWORK=off "${toolbin}/sdkchecker" -commentwidth ./...) || comment_width_status=1
+done
+if [ "${comment_width_status}" -ne 0 ]; then
   exit 1
 fi
 

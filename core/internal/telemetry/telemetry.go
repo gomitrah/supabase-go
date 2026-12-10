@@ -170,7 +170,8 @@ func builtWithinSDK(buildInformation *debug.BuildInfo) bool {
 }
 
 // Regarding runtime.GOOS and runtime.GOARCH...
-// For reference, here is a snapshot of `go tool dist list` on 21 July 2026, run from go version go1.26.5 darwin/arm64:
+// For reference, here is a snapshot of `go tool dist list` on 21 July 2026, run from go version
+// go1.26.5 darwin/arm64:
 // aix/ppc64
 // android/386
 // android/amd64

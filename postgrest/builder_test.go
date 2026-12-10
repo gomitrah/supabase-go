@@ -403,7 +403,8 @@ func TestCollectEmptySelectMeansAllColumns(t *testing.T) {
 
 			// Method-Under-Test:
 			// An explicit inclusion of query `select=*`, rather than relying upon the identical,
-			// implicit default the PostgREST service implements when select is not present in the query
+			// implicit default the PostgREST service implements when select is not present in the
+			// query
 			Select(""),
 	)
 	if err != nil {

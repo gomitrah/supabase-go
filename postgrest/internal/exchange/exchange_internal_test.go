@@ -21,6 +21,7 @@ func TestRetryDelay(t *testing.T) {
 		{"zero retry-after ignored", 2, "0", 4 * time.Second},
 		{"retry-after with edge whitespace", 0, " 7 ", 7 * time.Second},
 		{"negative retry-after ignored", 1, "-1", 2 * time.Second},
+		{"signed retry-after read as its number", 0, "+7", 7 * time.Second},
 		{"malformed retry-after ignored", 0, "soon", time.Second},
 	}
 	for _, testCase := range testCases {

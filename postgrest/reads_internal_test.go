@@ -166,6 +166,64 @@ func TestCollectRetriesOn503WithZeroRetryAfter(t *testing.T) {
 	}
 }
 
+// TestCollectOn503WithRetryAfterOverThirtySeconds proves a Retry-After over thirty seconds, as
+// PostgREST sends from v16.7 once it has answered 503 five times in a row, is waited in full before
+// the retry.
+func TestCollectOn503WithRetryAfterOverThirtySeconds(t *testing.T) {
+	sleeps := stubRetrySleep(t)
+	server, retryCounts := scriptedServer(
+		t,
+		scriptedResponse{
+			status:     http.StatusServiceUnavailable,
+			retryAfter: "32",
+			body:       `{"code":"PGRST002","message":"Could not query the database for the schema cache. Retrying."}`,
+		},
+		scriptedResponse{status: http.StatusOK, body: "[]"},
+	)
+	client := newRetryTestClient(t, server.URL)
+
+	_, response, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
+	if err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+	if response.HTTPStatus != http.StatusOK {
+		t.Errorf("HTTPStatus = %d, want %d", response.HTTPStatus, http.StatusOK)
+	}
+	if got := len(*retryCounts); got != 2 {
+		t.Errorf("requests = %d, want 2", got)
+	}
+	if want := []time.Duration{32 * time.Second}; !slices.Equal(*sleeps, want) {
+		t.Errorf("delays = %v, want %v", *sleeps, want)
+	}
+}
+
+// TestCollectOn503WithRetryAfterDate proves a Retry-After given as an HTTP date goes unread, so the
+// retry waits the first backoff.
+func TestCollectOn503WithRetryAfterDate(t *testing.T) {
+	sleeps := stubRetrySleep(t)
+	retryAt := time.Now().Add(10 * time.Second).UTC().Format(http.TimeFormat)
+	server, retryCounts := scriptedServer(
+		t,
+		scriptedResponse{status: http.StatusServiceUnavailable, retryAfter: retryAt},
+		scriptedResponse{status: http.StatusOK, body: "[]"},
+	)
+	client := newRetryTestClient(t, server.URL)
+
+	_, response, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
+	if err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+	if response.HTTPStatus != http.StatusOK {
+		t.Errorf("HTTPStatus = %d, want %d", response.HTTPStatus, http.StatusOK)
+	}
+	if got := len(*retryCounts); got != 2 {
+		t.Errorf("requests = %d, want 2", got)
+	}
+	if want := []time.Duration{time.Second}; !slices.Equal(*sleeps, want) {
+		t.Errorf("delays = %v, want %v", *sleeps, want)
+	}
+}
+
 // TestCollectStopsAfterMaximumRetries proves the loop gives up: a server that never recovers sees
 // the initial attempt plus MaximumRetries re-sends, and the final failure surfaces as the typed
 // PostgREST error.
@@ -352,6 +410,33 @@ func TestCollectAbandonsRetryWhenContextEnds(t *testing.T) {
 	defer mutex.Unlock()
 	if requests != 1 {
 		t.Errorf("requests = %d, want 1", requests)
+	}
+}
+
+// TestCollectOnCancellationDuringWaitAfterTransportError proves what a read returns when its
+// context is canceled during the wait that follows a transport failure: the transport failure, not
+// the cancellation.
+func TestCollectOnCancellationDuringWaitAfterTransportError(t *testing.T) {
+	stubRetrySleep(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	exchange.RetrySleep = func(waitContext context.Context, _ time.Duration) error {
+		cancel()
+		return waitContext.Err()
+	}
+	server, retryCounts := scriptedServer(t, scriptedResponse{status: http.StatusOK, body: "[]"})
+	client := newRetryTestClient(t, server.URL,
+		configuration.WithHTTPClient(&http.Client{Transport: &faultyTransport{remainingFailures: 1}}))
+
+	_, _, err := Collect(ctx, client, From[map[string]any]("instruments"))
+	if err == nil || !strings.Contains(err.Error(), "simulated transport failure") {
+		t.Fatalf("err = %v, want the simulated transport failure", err)
+	}
+	if errors.Is(err, context.Canceled) {
+		t.Errorf("errors.Is(err, context.Canceled) = true, want false: %v", err)
+	}
+	if got := len(*retryCounts); got != 0 {
+		t.Errorf("requests reaching the server = %d, want 0", got)
 	}
 }
 

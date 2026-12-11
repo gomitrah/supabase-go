@@ -11,19 +11,18 @@ import (
 	"github.com/supabase/supabase-go/auth/customprovider"
 )
 
-// uniqueIdentifier builds a provider identifier that no earlier run can have
-// left behind, carrying the "custom:" prefix the server requires.
+// uniqueIdentifier builds a provider identifier that no earlier run can have left behind, carrying
+// the "custom:" prefix the server requires.
 func uniqueIdentifier(t *testing.T) string {
 	t.Helper()
 	return fmt.Sprintf("custom:go-sdk-%d", time.Now().UnixNano())
 }
 
-// TestAdminCustomProviderLifecycle walks one provider through its whole life:
-// create, get, list with and without the type filter, update, delete, gone.
-// The provider is OAuth 2.0 because the server validates OAuth2 endpoints
-// without contacting them at admin time - it resolves their hostnames, so the
-// placeholder URLs use a real public host no request ever reaches - where
-// OIDC creation fetches the issuer's discovery document and needs a live one.
+// TestAdminCustomProviderLifecycle walks one provider through its whole life: create, get, list
+// with and without the type filter, update, delete, gone. The provider is OAuth 2.0 because the
+// server validates OAuth2 endpoints without contacting them at admin time - it resolves their
+// hostnames, so the placeholder URLs use a real public host no request ever reaches - where OIDC
+// creation fetches the issuer's discovery document and needs a live one.
 func TestAdminCustomProviderLifecycle(t *testing.T) {
 	admin := newAdmin(t)
 	identifier := uniqueIdentifier(t)
@@ -112,11 +111,10 @@ func containsProvider(providers []auth.CustomProvider, identifier string) bool {
 	return false
 }
 
-// TestAdminCreateOIDCProviderValidationFailure proves OIDC registration
-// validates at admin time: the server fetches the issuer's discovery document
-// before storing anything, and an issuer that serves none - here a resolvable
-// public host with no OIDC deployment - is a clean rejection for the
-// administrator rather than a latent failure at a user's sign-in.
+// TestAdminCreateOIDCProviderValidationFailure proves OIDC registration validates at admin time:
+// the server fetches the issuer's discovery document before storing anything, and an issuer that
+// serves none - here a resolvable public host with no OIDC deployment - is a clean rejection for
+// the administrator rather than a latent failure at a user's sign-in.
 func TestAdminCreateOIDCProviderValidationFailure(t *testing.T) {
 	admin := newAdmin(t)
 
@@ -132,8 +130,8 @@ func TestAdminCreateOIDCProviderValidationFailure(t *testing.T) {
 	}
 }
 
-// TestAdminCreateCustomProviderDuplicateIdentifier proves an identifier
-// registers once: the second registration is the server's conflict.
+// TestAdminCreateCustomProviderDuplicateIdentifier proves an identifier registers once: the second
+// registration is the server's conflict.
 func TestAdminCreateCustomProviderDuplicateIdentifier(t *testing.T) {
 	admin := newAdmin(t)
 	identifier := uniqueIdentifier(t)

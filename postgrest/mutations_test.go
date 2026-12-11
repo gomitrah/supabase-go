@@ -13,9 +13,8 @@ import (
 	"github.com/supabase/supabase-go/postgrest/internal/respond"
 )
 
-// rowWithChannel is a row type encoding/json cannot marshal, used to prove an
-// encode failure is parked at build time and surfaces at the executing
-// function rather than on the wire.
+// rowWithChannel is a row type encoding/json cannot marshal, used to prove an encode failure is
+// parked at build time and surfaces at the executing function rather than on the wire.
 type rowWithChannel struct {
 	Channel chan int `json:"channel"`
 }
@@ -26,10 +25,9 @@ type captured struct {
 	body    []byte
 }
 
-// captureServer starts a test server that records the request it receives -
-// a clone for its method, path and headers, plus the body separately since a
-// clone does not copy the drained body - and answers with the given status
-// and response body. The record is read after the request completes.
+// captureServer starts a test server that records the request it receives - a clone for its method,
+// path and headers, plus the body separately since a clone does not copy the drained body - and
+// answers with the given status and response body. The record is read after the request completes.
 func captureServer(t *testing.T, status int, responseBody string) (*httptest.Server, *captured) {
 	t.Helper()
 	record := &captured{}
@@ -50,10 +48,9 @@ func captureServer(t *testing.T, status int, responseBody string) (*httptest.Ser
 	return server, record
 }
 
-// TestInsertSendsRowsAsJSONArray pins the insert wire shape through Execute:
-// a POST to the table path carrying the rows as one JSON array under the JSON
-// media type, with the apikey injected and - since Execute reads nothing back -
-// no Prefer header at all.
+// TestInsertSendsRowsAsJSONArray pins the insert wire shape through Execute: a POST to the table
+// path carrying the rows as one JSON array under the JSON media type, with the apikey injected
+// and - since Execute reads nothing back - no Prefer header at all.
 func TestInsertSendsRowsAsJSONArray(t *testing.T) {
 	server, record := captureServer(t, http.StatusCreated, "")
 
@@ -91,9 +88,8 @@ func TestInsertSendsRowsAsJSONArray(t *testing.T) {
 	}
 }
 
-// TestInsertZeroRowsSendsEmptyArray pins the zero-row contract: Insert with no
-// arguments sends the empty array, never JSON null, leaving the server to rule
-// on it.
+// TestInsertZeroRowsSendsEmptyArray pins the zero-row contract: Insert with no arguments sends the
+// empty array, never JSON null, leaving the server to rule on it.
 func TestInsertZeroRowsSendsEmptyArray(t *testing.T) {
 	server, record := captureServer(t, http.StatusCreated, "")
 
@@ -110,10 +106,9 @@ func TestInsertZeroRowsSendsEmptyArray(t *testing.T) {
 	}
 }
 
-// TestCollectAddsRepresentationPreferenceToWrites pins the execution-layer
-// representation choice from both sides: Collect over a write adds Prefer:
-// return=representation and decodes the returned rows, while Collect over a
-// read adds no Prefer at all - the regression pin that keeps reads
+// TestCollectAddsRepresentationPreferenceToWrites pins the execution-layer representation choice
+// from both sides: Collect over a write adds Prefer: return=representation and decodes the returned
+// rows, while Collect over a read adds no Prefer at all - the regression pin that keeps reads
 // byte-identical on the wire.
 func TestCollectAddsRepresentationPreferenceToWrites(t *testing.T) {
 	testCases := []struct {
@@ -164,10 +159,9 @@ func TestCollectAddsRepresentationPreferenceToWrites(t *testing.T) {
 	}
 }
 
-// TestInsertReturningProjectsColumns pins Returning as a pure projection: it
-// writes the cleaned select parameter with replace semantics, an empty string
-// means every column, and - executed through Execute - the parameter travels
-// with no return preference.
+// TestInsertReturningProjectsColumns pins Returning as a pure projection: it writes the cleaned
+// select parameter with replace semantics, an empty string means every column, and - executed
+// through Execute - the parameter travels with no return preference.
 func TestInsertReturningProjectsColumns(t *testing.T) {
 	base := postgrest.From[instrument]("instruments").Insert(instrument{ID: 1, Name: "violin"})
 	testCases := []struct {
@@ -208,9 +202,8 @@ func TestInsertReturningProjectsColumns(t *testing.T) {
 	}
 }
 
-// TestInsertMarshalFailureSurfacesAtExecute pins deferred build failure: a row
-// type encoding/json cannot marshal fails at the executing function, not on
-// the wire, and no request is made.
+// TestInsertMarshalFailureSurfacesAtExecute pins deferred build failure: a row type encoding/json
+// cannot marshal fails at the executing function, not on the wire, and no request is made.
 func TestInsertMarshalFailureSurfacesAtExecute(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
 		t.Error("no HTTP request should be made when the payload cannot be marshaled")
@@ -230,9 +223,9 @@ func TestInsertMarshalFailureSurfacesAtExecute(t *testing.T) {
 	}
 }
 
-// TestExecuteReturnsResponseWithoutDecoding pins that Execute decodes no body:
-// a 201 with an empty body yields the response metadata and a nil error, where
-// a read function would fail to decode the absent array.
+// TestExecuteReturnsResponseWithoutDecoding pins that Execute decodes no body: a 201 with an empty
+// body yields the response metadata and a nil error, where a read function would fail to decode the
+// absent array.
 func TestExecuteReturnsResponseWithoutDecoding(t *testing.T) {
 	server, _ := captureServer(t, http.StatusCreated, "")
 
@@ -252,9 +245,9 @@ func TestExecuteReturnsResponseWithoutDecoding(t *testing.T) {
 	}
 }
 
-// TestExecuteSentinels pins that Execute reports the same pre-flight sentinels
-// as the read functions, without any I/O: a nil client and an empty table name
-// each fail before a request is built.
+// TestExecuteSentinels pins that Execute reports the same pre-flight sentinels as the read
+// functions, without any I/O: a nil client and an empty table name each fail before a request is
+// built.
 func TestExecuteSentinels(t *testing.T) {
 	t.Run("nil client", func(t *testing.T) {
 		_, err := postgrest.Execute(
@@ -283,10 +276,9 @@ func TestExecuteSentinels(t *testing.T) {
 	})
 }
 
-// TestUpdateSendsPatchWithChanges pins the update wire shape through Execute: a
-// PATCH to the table path carrying the changes as one JSON object under the
-// JSON media type, the row-choosing filter in the query string, and - since
-// Execute reads nothing back - no Prefer header at all.
+// TestUpdateSendsPatchWithChanges pins the update wire shape through Execute: a PATCH to the table
+// path carrying the changes as one JSON object under the JSON media type, the row-choosing filter
+// in the query string, and - since Execute reads nothing back - no Prefer header at all.
 func TestUpdateSendsPatchWithChanges(t *testing.T) {
 	server, record := captureServer(t, http.StatusNoContent, "")
 
@@ -320,9 +312,9 @@ func TestUpdateSendsPatchWithChanges(t *testing.T) {
 	}
 }
 
-// TestUpdateReturningProjectsColumns pins Returning on a mutation exactly as the
-// insert case pins it: the cleaned select parameter with replace semantics, an
-// empty string meaning every column, and - under Execute - no return preference.
+// TestUpdateReturningProjectsColumns pins Returning on a mutation exactly as the insert case pins
+// it: the cleaned select parameter with replace semantics, an empty string meaning every column,
+// and - under Execute - no return preference.
 func TestUpdateReturningProjectsColumns(t *testing.T) {
 	base := postgrest.From[instrument]("instruments").Update(map[string]any{"name": "viola"})
 	testCases := []struct {
@@ -363,10 +355,9 @@ func TestUpdateReturningProjectsColumns(t *testing.T) {
 	}
 }
 
-// TestDeleteSendsDeleteWithoutBody pins the delete wire shape through Execute: a
-// DELETE to the table path carrying no body and no JSON media type, the
-// row-choosing filter in the query string, and - since Execute reads nothing
-// back - no Prefer header at all.
+// TestDeleteSendsDeleteWithoutBody pins the delete wire shape through Execute: a DELETE to the
+// table path carrying no body and no JSON media type, the row-choosing filter in the query string,
+// and - since Execute reads nothing back - no Prefer header at all.
 func TestDeleteSendsDeleteWithoutBody(t *testing.T) {
 	server, record := captureServer(t, http.StatusNoContent, "")
 
@@ -400,10 +391,9 @@ func TestDeleteSendsDeleteWithoutBody(t *testing.T) {
 	}
 }
 
-// TestUpsertSendsMergeDuplicatesByDefault pins the upsert wire shape through
-// Execute: a POST carrying the rows as one JSON array, Prefer:
-// resolution=merge-duplicates marking it an upsert, no on_conflict parameter
-// and - since Execute reads nothing back - no return preference.
+// TestUpsertSendsMergeDuplicatesByDefault pins the upsert wire shape through Execute: a POST
+// carrying the rows as one JSON array, Prefer: resolution=merge-duplicates marking it an upsert, no
+// on_conflict parameter and - since Execute reads nothing back - no return preference.
 func TestUpsertSendsMergeDuplicatesByDefault(t *testing.T) {
 	server, record := captureServer(t, http.StatusCreated, "")
 
@@ -429,9 +419,9 @@ func TestUpsertSendsMergeDuplicatesByDefault(t *testing.T) {
 	}
 }
 
-// TestUpsertIgnoreDuplicatesReplacesResolution pins that IgnoreDuplicates swaps
-// the resolution rather than adding a second: the request carries exactly one
-// Prefer preference, resolution=ignore-duplicates.
+// TestUpsertIgnoreDuplicatesReplacesResolution pins that IgnoreDuplicates swaps the resolution
+// rather than adding a second: the request carries exactly one Prefer preference,
+// resolution=ignore-duplicates.
 func TestUpsertIgnoreDuplicatesReplacesResolution(t *testing.T) {
 	server, record := captureServer(t, http.StatusCreated, "")
 
@@ -450,8 +440,8 @@ func TestUpsertIgnoreDuplicatesReplacesResolution(t *testing.T) {
 	}
 }
 
-// TestUpsertOnConflictSetsParameter pins OnConflict: it writes the on_conflict
-// parameter, comma-joins its columns and a later call replaces an earlier one.
+// TestUpsertOnConflictSetsParameter pins OnConflict: it writes the on_conflict parameter,
+// comma-joins its columns and a later call replaces an earlier one.
 func TestUpsertOnConflictSetsParameter(t *testing.T) {
 	base := postgrest.From[instrument]("instruments").Upsert(instrument{ID: 1, Name: "violin"})
 	testCases := []struct {
@@ -477,10 +467,9 @@ func TestUpsertOnConflictSetsParameter(t *testing.T) {
 	}
 }
 
-// TestUpsertReturningProjectsColumns pins Returning on an upsert exactly as the
-// other verbs pin it: the cleaned select parameter with replace semantics, an
-// empty string meaning every column, and - under Execute - only the resolution
-// the upsert always carries, never a return preference.
+// TestUpsertReturningProjectsColumns pins Returning on an upsert exactly as the other verbs pin it:
+// the cleaned select parameter with replace semantics, an empty string meaning every column, and -
+// under Execute - only the resolution the upsert always carries, never a return preference.
 func TestUpsertReturningProjectsColumns(t *testing.T) {
 	base := postgrest.From[instrument]("instruments").Upsert(instrument{ID: 1, Name: "violin"})
 	testCases := []struct {
@@ -509,10 +498,9 @@ func TestUpsertReturningProjectsColumns(t *testing.T) {
 	}
 }
 
-// TestCollectUpsertCarriesResolutionAndRepresentation pins the two-header
-// composition: the model's resolution preference and the execution-injected
-// return=representation travel as two Prefer headers, legal per RFC 7240 and
-// merged by the server, so neither drops the other.
+// TestCollectUpsertCarriesResolutionAndRepresentation pins the two-header composition: the model's
+// resolution preference and the execution-injected return=representation travel as two Prefer
+// headers, legal per RFC 7240 and merged by the server, so neither drops the other.
 func TestCollectUpsertCarriesResolutionAndRepresentation(t *testing.T) {
 	server, record := captureServer(t, http.StatusOK, `[{"id":1,"name":"violin"}]`)
 

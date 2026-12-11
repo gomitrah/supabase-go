@@ -13,13 +13,11 @@ import (
 	"github.com/supabase/supabase-go/auth"
 )
 
-// autoRefreshLead is how long before its access token expires that
-// AutoRefresh renews a session.
+// autoRefreshLead is how long before its access token expires that AutoRefresh renews a session.
 const autoRefreshLead = 90 * time.Second
 
-// startAutoRefresh runs AutoRefresh on a goroutine of its own and returns
-// the function that cancels its context and reports what it returned. The
-// context is canceled when the test ends in any case.
+// startAutoRefresh runs AutoRefresh on a goroutine of its own and returns the function that cancels
+// its context and reports what it returned. The context is canceled when the test ends in any case.
 func startAutoRefresh(t *testing.T, session *auth.Session) (stop func() error) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -40,8 +38,8 @@ func assertStopped(t *testing.T, stop func() error) {
 	}
 }
 
-// assertTokenRequests asserts count requests have reached the token
-// endpoint, the sign-in included, and returns them.
+// assertTokenRequests asserts count requests have reached the token endpoint, the sign-in included,
+// and returns them.
 func assertTokenRequests(t *testing.T, server *sessionServer, count int, want string) []recordedRequest {
 	t.Helper()
 	requests := server.requestsTo(tokenPath)
@@ -147,10 +145,9 @@ func TestAutoRefreshSurvivesTransientFailures(t *testing.T) {
 				t.Errorf("AccessToken() with forty seconds left during the outage = (%q, %v), want the token held", accessToken, err)
 			}
 
-			// The first sequence ends within 101.25 seconds of the lead and the
-			// next starts 30 seconds later, so at 140 seconds past the lead the
-			// second sequence is in flight, and it cannot end before the token
-			// expires.
+			// The first sequence ends within 101.25 seconds of the lead and the next starts 30
+			// seconds later, so at 140 seconds past the lead the second sequence is in flight, and
+			// it cannot end before the token expires.
 			time.Sleep(90 * time.Second)
 			var readToken string
 			var readErr error

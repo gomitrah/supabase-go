@@ -8,8 +8,8 @@ import (
 	"github.com/supabase/supabase-go/postgrest/internal/testkit"
 )
 
-// TestWithSchemaReadsFromSelectedSchema proves a schema-bound client reads the
-// selected schema's table rather than the identically-named public one.
+// TestWithSchemaReadsFromSelectedSchema proves a schema-bound client reads the selected schema's
+// table rather than the identically-named public one.
 func TestWithSchemaReadsFromSelectedSchema(t *testing.T) {
 	client := newIntegrationClient(t).WithSchema("personal")
 
@@ -32,8 +32,8 @@ func TestWithSchemaReadsFromSelectedSchema(t *testing.T) {
 	}
 }
 
-// TestDefaultClientReadsDefaultSchema proves deriving a schema-bound copy does
-// not disturb the base client, which still reads the public schema's rows.
+// TestDefaultClientReadsDefaultSchema proves deriving a schema-bound copy does not disturb the base
+// client, which still reads the public schema's rows.
 func TestDefaultClientReadsDefaultSchema(t *testing.T) {
 	base := newIntegrationClient(t)
 	_ = base.WithSchema("personal") // derive and discard
@@ -52,10 +52,9 @@ func TestDefaultClientReadsDefaultSchema(t *testing.T) {
 	}
 }
 
-// TestWithSchemaCallsFunctionInSelectedSchema proves a function call resolves in
-// the selected schema: personal.count_instruments answers its two rows, while
-// the same call against the default schema fails because the function is
-// personal-only.
+// TestWithSchemaCallsFunctionInSelectedSchema proves a function call resolves in the selected
+// schema: personal.count_instruments answers its two rows, while the same call against the default
+// schema fails because the function is personal-only.
 func TestWithSchemaCallsFunctionInSelectedSchema(t *testing.T) {
 	count, response, err := postgrest.CollectRaw(
 		t.Context(),
@@ -80,9 +79,8 @@ func TestWithSchemaCallsFunctionInSelectedSchema(t *testing.T) {
 	}
 }
 
-// TestWithSchemaNotExposedFails proves selecting a schema absent from the
-// exposed list fails with PostgREST's schema-not-found code rather than
-// silently falling back to the default.
+// TestWithSchemaNotExposedFails proves selecting a schema absent from the exposed list fails with
+// PostgREST's schema-not-found code rather than silently falling back to the default.
 func TestWithSchemaNotExposedFails(t *testing.T) {
 	_, _, err := postgrest.Collect(
 		t.Context(),

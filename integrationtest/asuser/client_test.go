@@ -9,9 +9,9 @@ import (
 	"github.com/supabase/supabase-go/postgrest"
 )
 
-// TestRootClientSelect selects seeded rows through the root client against
-// the local Supabase stack started by scripts/integration-test.sh, covering
-// the composition of a new client, Database, From, Select and Collect.
+// TestRootClientSelect selects seeded rows through the root client against the local Supabase stack
+// started by scripts/integration-test.sh, covering the composition of a new client, Database, From,
+// Select and Collect.
 func TestRootClientSelect(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 
@@ -45,9 +45,9 @@ func TestRootClientSelect(t *testing.T) {
 	}
 }
 
-// TestRootClientGetUser fetches the signed-up user's profile through the
-// composed Auth client, proving the auth handle New wires derives its base
-// URL, key and transport from the root configuration.
+// TestRootClientGetUser fetches the signed-up user's profile through the composed Auth client,
+// proving the auth handle New wires derives its base URL, key and transport from the root
+// configuration.
 func TestRootClientGetUser(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	user := testkit.SignUpUser(t, projectURL, apiKey)

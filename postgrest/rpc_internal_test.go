@@ -7,12 +7,12 @@ import (
 	"github.com/supabase/supabase-go/postgrest/internal/exchange"
 )
 
-// The tests in this file substitute internal/exchange's RetrySleep seam through
-// stubRetrySleep, so they must not call t.Parallel.
+// The tests in this file substitute internal/exchange's RetrySleep seam through stubRetrySleep, so
+// they must not call t.Parallel.
 
-// TestRPCPostModesAreNeverRetried proves every POST-verb function call is sent
-// exactly once even with retries forced on, because only GET and HEAD are
-// retryable: the rows, value and void shapes all ride a POST.
+// TestRPCPostModesAreNeverRetried proves every POST-verb function call is sent exactly once even
+// with retries forced on, because only GET and HEAD are retryable: the rows, value and void shapes
+// all ride a POST.
 func TestRPCPostModesAreNeverRetried(t *testing.T) {
 	testCases := []struct {
 		name   string
@@ -56,10 +56,9 @@ func TestRPCPostModesAreNeverRetried(t *testing.T) {
 	}
 }
 
-// TestRPCReadOnlyModesAreRetried proves that [Client] retries the read-only
-// rows and value forms of a function call made without arguments, each sent as
-// a GET. Against a server that answers every request with HTTP 503, with
-// retries enabled by [WithRetry], each is sent once and then re-sent
+// TestRPCReadOnlyModesAreRetried proves that [Client] retries the read-only rows and value forms of
+// a function call made without arguments, each sent as a GET. Against a server that answers every
+// request with HTTP 503, with retries enabled by [WithRetry], each is sent once and then re-sent
 // [exchange.MaximumRetries] times before it fails.
 func TestRPCReadOnlyModesAreRetried(t *testing.T) {
 	testCases := []struct {
@@ -97,10 +96,10 @@ func TestRPCReadOnlyModesAreRetried(t *testing.T) {
 	}
 }
 
-// TestRPCReadOnlyNullArgumentRetries pins how many requests a read-only call
-// holding a null argument sends to a server that answers every request with
-// HTTP 503, with retries enabled by [WithRetry]. The call is a POST, which
-// [Client] never retries. So it is sent once before it fails.
+// TestRPCReadOnlyNullArgumentRetries pins how many requests a read-only call holding a null
+// argument sends to a server that answers every request with HTTP 503, with retries enabled by
+// [WithRetry]. The call is a POST, which [Client] never retries. So it is sent once before it
+// fails.
 func TestRPCReadOnlyNullArgumentRetries(t *testing.T) {
 	stubRetrySleep(t)
 	server, retryCounts := scriptedServer(t, scriptedResponse{status: http.StatusServiceUnavailable})

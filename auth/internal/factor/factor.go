@@ -1,7 +1,6 @@
-// Package factor owns the Auth server's MFA factor resource: [Parse] and
-// [ParseList] decode the server's factor JSON and the opaque [Factor] holds
-// the result, readable only through accessors so no code outside this package
-// can express a mutation of its contents.
+// Package factor owns the Auth server's MFA factor resource: [Parse] and [ParseList] decode the
+// server's factor JSON and the opaque [Factor] holds the result, readable only through accessors so
+// no code outside this package can express a mutation of its contents.
 package factor
 
 import (
@@ -10,9 +9,8 @@ import (
 	"time"
 )
 
-// Factor is the opaque state of one enrolled MFA factor.
-// Timestamp accessors return the zero [time.Time] when the server supplied no
-// value.
+// Factor is the opaque state of one enrolled MFA factor. Timestamp accessors return the zero
+// [time.Time] when the server supplied no value.
 type Factor struct {
 	id                        string
 	factorType                string
@@ -38,12 +36,12 @@ func (f Factor) Status() string { return f.status }
 // FriendlyName returns the factor's label.
 func (f Factor) FriendlyName() string { return f.friendlyName }
 
-// Phone returns the number a phone factor delivers codes to, or the empty
-// string on any other factor type.
+// Phone returns the number a phone factor delivers codes to, or the empty string on any other
+// factor type.
 func (f Factor) Phone() string { return f.phone }
 
-// WebAuthnAAGUID returns the authenticator model's AAGUID on a WebAuthn
-// factor, or the empty string on any other factor type.
+// WebAuthnAAGUID returns the authenticator model's AAGUID on a WebAuthn factor, or the empty string
+// on any other factor type.
 func (f Factor) WebAuthnAAGUID() string { return f.webAuthnAAGUID }
 
 // CreatedAt returns when the factor was enrolled.
@@ -55,17 +53,15 @@ func (f Factor) UpdatedAt() time.Time { return f.updatedAt }
 // LastChallengedAt returns when the factor was last challenged.
 func (f Factor) LastChallengedAt() time.Time { return f.lastChallengedAt }
 
-// LastWebAuthnChallengeData returns a copy of the server's record of a
-// WebAuthn factor's latest challenge, or nil when there is none. The clone is
-// shallow: nested maps and slices are shared references, a deliberate
-// shallowness the public surface documents.
+// LastWebAuthnChallengeData returns a copy of the server's record of a WebAuthn factor's latest
+// challenge, or nil when there is none. The clone is shallow: nested maps and slices are shared
+// references, a deliberate shallowness the public surface documents.
 func (f Factor) LastWebAuthnChallengeData() map[string]any {
 	return maps.Clone(f.lastWebAuthnChallengeData)
 }
 
-// factorWire is the JSON shape of the Auth server's factor resource. Optional
-// timestamps are pointers so an absent field stays the zero time rather than
-// the Unix epoch.
+// factorWire is the JSON shape of the Auth server's factor resource. Optional timestamps are
+// pointers so an absent field stays the zero time rather than the Unix epoch.
 type factorWire struct {
 	ID                        string         `json:"id"`
 	FactorType                string         `json:"factor_type"`
@@ -79,9 +75,8 @@ type factorWire struct {
 	LastWebAuthnChallengeData map[string]any `json:"last_webauthn_challenge_data"`
 }
 
-// Parse decodes the Auth server's factor JSON into a [Factor], returning the
-// decode error verbatim when the body is not a factor object; the caller owns
-// the consumer-facing wrapping.
+// Parse decodes the Auth server's factor JSON into a [Factor], returning the decode error verbatim
+// when the body is not a factor object; the caller owns the consumer-facing wrapping.
 func Parse(body []byte) (Factor, error) {
 	var wire factorWire
 	if err := json.Unmarshal(body, &wire); err != nil {
@@ -90,8 +85,7 @@ func Parse(body []byte) (Factor, error) {
 	return fromWire(wire), nil
 }
 
-// ParseList decodes the Auth server's factor array, as [Parse] decodes one
-// factor.
+// ParseList decodes the Auth server's factor array, as [Parse] decodes one factor.
 func ParseList(body []byte) ([]Factor, error) {
 	var wires []factorWire
 	if err := json.Unmarshal(body, &wires); err != nil {
@@ -120,8 +114,8 @@ func fromWire(wire factorWire) Factor {
 	}
 }
 
-// timeOrZero dereferences an optional wire timestamp, yielding the zero time
-// when the field was absent.
+// timeOrZero dereferences an optional wire timestamp, yielding the zero time when the field was
+// absent.
 func timeOrZero(value *time.Time) time.Time {
 	if value == nil {
 		return time.Time{}

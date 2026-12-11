@@ -28,8 +28,8 @@ func TestTransportInjectsHeaders(t *testing.T) {
 		t.Errorf("apikey = %q, want %q", received.Get("apikey"), "test-key")
 	}
 
-	// The build is in-tree, so build information records no version for the
-	// SDK's modules and the header carries the unknown-version value.
+	// The build is in-tree, so build information records no version for the SDK's modules and the
+	// header carries the unknown-version value.
 	clientInfo := received.Get("X-Client-Info")
 	if !strings.HasPrefix(clientInfo, "supabase-go/0.0.0; ") {
 		t.Errorf("X-Client-Info = %q, want prefix %q", clientInfo, "supabase-go/0.0.0; ")
@@ -57,11 +57,10 @@ func TestWithHTTPClientDoesNotMutateInput(t *testing.T) {
 	}
 }
 
-// TestWithHTTPClientPreservesTimeout guards the request_timeout capability's
-// only moving part: the clone taken by the transport wrap must keep the
-// caller's construction-time Timeout, or the deadline would silently vanish.
-// The server never answers, so only the Timeout can end the request, and the
-// error it ends with must still report itself as a timeout.
+// TestWithHTTPClientPreservesTimeout guards the request_timeout capability's only moving part: the
+// clone taken by the transport wrap must keep the caller's construction-time Timeout, or the
+// deadline would silently vanish. The server never answers, so only the Timeout can end the
+// request, and the error it ends with must still report itself as a timeout.
 func TestWithHTTPClientPreservesTimeout(t *testing.T) {
 	release := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
@@ -125,10 +124,9 @@ func TestTransportHeaderPrecedence(t *testing.T) {
 	}
 }
 
-// TestWithHeaderClientInfoReplacesTheSDKValue covers the cross-SDK client info
-// spec's rule for an X-Client-Info header set through the client's global
-// headers: it replaces the SDK's value on every request, matched without
-// regard to the case of the header name.
+// TestWithHeaderClientInfoReplacesTheSDKValue covers the cross-SDK client info spec's rule for an
+// X-Client-Info header set through the client's global headers: it replaces the SDK's value on
+// every request, matched without regard to the case of the header name.
 func TestWithHeaderClientInfoReplacesTheSDKValue(t *testing.T) {
 	server, received := recordingServer(t)
 	projectConfiguration, err := configuration.New(core.ModulePathRoot, server.URL, "project-key",
@@ -146,11 +144,10 @@ func TestWithHeaderClientInfoReplacesTheSDKValue(t *testing.T) {
 	}
 }
 
-// TestTransportFailureError proves the error Do returns when a request gets
-// no answer leaves the query string, which holds the filter values of a
-// PostgREST read, out of its text. The error is a *url.Error, as http.Client
-// returns, that still wraps the transport's failure, and its URL keeps only
-// the scheme, host and path of the request's URL.
+// TestTransportFailureError proves the error Do returns when a request gets no answer leaves the
+// query string, which holds the filter values of a PostgREST read, out of its text. The error is a
+// *url.Error, as http.Client returns, that still wraps the transport's failure, and its URL keeps
+// only the scheme, host and path of the request's URL.
 func TestTransportFailureError(t *testing.T) {
 	projectConfiguration, err := configuration.New(core.ModulePathRoot, "https://PROJECT_ID.supabase.co", "API_KEY",
 		configuration.WithHTTPClient(&http.Client{Transport: failingTransport{err: errBrokenWire}}))
@@ -175,12 +172,11 @@ func TestTransportFailureError(t *testing.T) {
 	}
 }
 
-// TestUnparsableLocation proves that a redirect whose Location header does not
-// parse as a URL comes back from Do as the redirect response itself, without
-// that header. The request does not fail, so no error quotes the header. A
-// Location can hold a secret, such as the access token in the redirect that
-// ends a sign-in. A response of any other status comes back with the header
-// as the server sent it.
+// TestUnparsableLocation proves that a redirect whose Location header does not parse as a URL comes
+// back from Do as the redirect response itself, without that header. The request does not fail, so
+// no error quotes the header. A Location can hold a secret, such as the access token in the
+// redirect that ends a sign-in. A response of any other status comes back with the header as the
+// server sent it.
 func TestUnparsableLocation(t *testing.T) {
 	const location = "/next%zz?access_token=USER_ACCESS_TOKEN"
 	testCases := []struct {

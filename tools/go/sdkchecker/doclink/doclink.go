@@ -1,5 +1,5 @@
-// Package doclink defines an analyzer for doc links that pkg.go.dev renders
-// as plain text or that point at nothing.
+// Package doclink defines an analyzer for doc links that pkg.go.dev renders as plain text or that
+// point at nothing.
 package doclink
 
 import (
@@ -15,30 +15,27 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-// Analyzer reports, in the non-test files of a package, each doc link that
-// pkg.go.dev renders as plain text and each rendered doc link that points at
-// nothing. A link renders as plain text when it names a symbol the package
-// does not document, or a package name that no import binds or that more than
-// one import binds. A rendered link points at nothing when it names a symbol
-// missing from the analyzed package or from a package the analyzed package
-// imports, and a link into any other package goes unchecked. Bracketed text
-// that does not end in a capitalized identifier reads as prose and is never
-// reported.
+// Analyzer reports, in the non-test files of a package, each doc link that pkg.go.dev renders as
+// plain text and each rendered doc link that points at nothing. A link renders as plain text when
+// it names a symbol the package does not document, or a package name that no import binds or that
+// more than one import binds. A rendered link points at nothing when it names a symbol missing from
+// the analyzed package or from a package the analyzed package imports, and a link into any other
+// package goes unchecked. Bracketed text that does not end in a capitalized identifier reads as
+// prose and is never reported.
 var Analyzer = &analysis.Analyzer{
 	Name: "doclink",
 	Doc:  "report doc links that render as plain text or point at nothing",
 	Run:  run,
 }
 
-// unresolved prefixes the import path that the permissive parser gives a
-// package name the package's own parser cannot resolve.
+// unresolved prefixes the import path that the permissive parser gives a package name the package's
+// own parser cannot resolve.
 const unresolved = "\x00"
 
-// run parses every comment group in the non-test .go files of pass's package
-// twice: once with the package's own doc comment parser, and once with a
-// permissive one that accepts every symbol and package name. A package with no
-// such file, such as the main package the go command generates for a test
-// binary, has nothing to check.
+// run parses every comment group in the non-test .go files of pass's package twice: once with the
+// package's own doc comment parser, and once with a permissive one that accepts every symbol and
+// package name. A package with no such file, such as the main package the go command generates for
+// a test binary, has nothing to check.
 func run(pass *analysis.Pass) (any, error) {
 	var files []*ast.File
 	for _, file := range pass.Files {
@@ -74,9 +71,8 @@ func run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-// packageParser returns the doc comment parser of the documentation computed
-// from files. It leaves files untouched, computing the documentation from
-// copies parsed afresh from source.
+// packageParser returns the doc comment parser of the documentation computed from files. It leaves
+// files untouched, computing the documentation from copies parsed afresh from source.
 func packageParser(pass *analysis.Pass, files []*ast.File) (*comment.Parser, error) {
 	fset := token.NewFileSet()
 	copies := make([]*ast.File, 0, len(files))
@@ -99,8 +95,8 @@ func packageParser(pass *analysis.Pass, files []*ast.File) (*comment.Parser, err
 	return pkg.Parser(), nil
 }
 
-// checkGroup reports each doc link in group that the actual parser renders as
-// plain text or that points at nothing.
+// checkGroup reports each doc link in group that the actual parser renders as plain text or that
+// points at nothing.
 func checkGroup(pass *analysis.Pass, files []*ast.File, actual, permissive *comment.Parser, group *ast.CommentGroup) {
 	text := group.Text()
 	rendered := map[string]bool{}
@@ -127,9 +123,8 @@ func checkGroup(pass *analysis.Pass, files []*ast.File, actual, permissive *comm
 	}
 }
 
-// pointsAtNothing returns why a rendered link points at nothing, or "" when
-// it points at a symbol or into a package the analyzed package does not
-// import.
+// pointsAtNothing returns why a rendered link points at nothing, or "" when it points at a symbol
+// or into a package the analyzed package does not import.
 func pointsAtNothing(pass *analysis.Pass, actual *comment.Parser, link *comment.DocLink) string {
 	name, declared := pass.Pkg.Name(), false
 	if link.ImportPath == "" {
@@ -160,8 +155,7 @@ func plainText(pass *analysis.Pass, files []*ast.File, link *comment.DocLink) st
 	}
 }
 
-// importedPackage returns the package pkg imports from path, or nil if it
-// imports none.
+// importedPackage returns the package pkg imports from path, or nil if it imports none.
 func importedPackage(pkg *types.Package, path string) *types.Package {
 	for _, imported := range pkg.Imports() {
 		if imported.Path() == path {
@@ -171,8 +165,8 @@ func importedPackage(pkg *types.Package, path string) *types.Package {
 	return nil
 }
 
-// declares reports whether pkg declares name or, given recv, a field or
-// method name of its type recv.
+// declares reports whether pkg declares name or, given recv, a field or method name of its type
+// recv.
 func declares(pkg *types.Package, recv, name string) bool {
 	if recv == "" {
 		return pkg.Scope().Lookup(name) != nil
@@ -244,9 +238,8 @@ func symbol(link *comment.DocLink) string {
 	return link.Recv + "." + link.Name
 }
 
-// position returns the position of an occurrence, counted from zero, of
-// source within brackets in group's raw text, or the position of group when
-// there is no such occurrence.
+// position returns the position of an occurrence, counted from zero, of source within brackets in
+// group's raw text, or the position of group when there is no such occurrence.
 func position(group *ast.CommentGroup, source string, occurrence int) token.Pos {
 	bracketed := "[" + source + "]"
 	for _, c := range group.List {

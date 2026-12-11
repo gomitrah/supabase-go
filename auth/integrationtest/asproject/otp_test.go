@@ -10,10 +10,9 @@ import (
 	"github.com/supabase/supabase-go/integration-testing/testkit"
 )
 
-// redeemOnce redeems a code through verify and asserts the session it
-// answers with: a session for the user with userID and email, whose access
-// token verifies as theirs. It then asserts that a second redemption is
-// refused with otp_expired, and returns the session.
+// redeemOnce redeems a code through verify and asserts the session it answers with: a session for
+// the user with userID and email, whose access token verifies as theirs. It then asserts that a
+// second redemption is refused with otp_expired, and returns the session.
 func redeemOnce(t *testing.T, client *auth.Client, verify func(ctx context.Context) (*auth.VerifyOTPResult, error), userID, email string) *auth.Session {
 	t.Helper()
 	result, err := verify(t.Context())
@@ -47,12 +46,11 @@ func redeemOnce(t *testing.T, client *auth.Client, verify func(ctx context.Conte
 	return session
 }
 
-// TestSignInWithOTPByEmailCreatesTheAccount sends a code to a fresh address
-// and proves the account the send created, confirmed and carrying the
-// metadata the send stated, then signs it in with a code. The stack has no
-// mail server, so the project mints the codes: the server refuses a recovery
-// link for an address with no account, so minting one proves the account
-// exists, and a magic link carries the code the email would have.
+// TestSignInWithOTPByEmailCreatesTheAccount sends a code to a fresh address and proves the account
+// the send created, confirmed and carrying the metadata the send stated, then signs it in with a
+// code. The stack has no mail server, so the project mints the codes: the server refuses a recovery
+// link for an address with no account, so minting one proves the account exists, and a magic link
+// carries the code the email would have.
 func TestSignInWithOTPByEmailCreatesTheAccount(t *testing.T) {
 	client := newAuthClient(t)
 	admin := newAdmin(t)
@@ -79,10 +77,9 @@ func TestSignInWithOTPByEmailCreatesTheAccount(t *testing.T) {
 	}, account.ID(), email)
 }
 
-// TestVerifyOTPSignsIn redeems each kind of code an email carries, by code
-// or by token hash, and proves the session each answers with and what each
-// changes on the account. The stack has no mail server, so the project
-// mints every code.
+// TestVerifyOTPSignsIn redeems each kind of code an email carries, by code or by token hash, and
+// proves the session each answers with and what each changes on the account. The stack has no mail
+// server, so the project mints every code.
 func TestVerifyOTPSignsIn(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	client := newAuthClient(t)

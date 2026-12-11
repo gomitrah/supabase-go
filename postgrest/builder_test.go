@@ -25,8 +25,8 @@ type instrument struct {
 	Name string `json:"name"`
 }
 
-// newTestClient wires a postgrest.Client at the given test server, so tests
-// exercise the same transport (apikey header injection included) consumers use.
+// newTestClient wires a postgrest.Client at the given test server, so tests exercise the same
+// transport (apikey header injection included) consumers use.
 func newTestClient(t *testing.T, server *httptest.Server) *postgrest.Client {
 	t.Helper()
 	projectConfiguration, err := configuration.New(core.ModulePathPostgrest, server.URL, "TEST_API_KEY")
@@ -36,9 +36,8 @@ func newTestClient(t *testing.T, server *httptest.Server) *postgrest.Client {
 	return postgrest.NewFromConfiguration(projectConfiguration)
 }
 
-// newSingularityServer answers every request as PostgREST refuses a singular
-// request whose result held no row or more than one, with the given details.
-// The server closes when the test ends.
+// newSingularityServer answers every request as PostgREST refuses a singular request whose result
+// held no row or more than one, with the given details. The server closes when the test ends.
 func newSingularityServer(t *testing.T, details string) *httptest.Server {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
@@ -48,9 +47,8 @@ func newSingularityServer(t *testing.T, details string) *httptest.Server {
 	return server
 }
 
-// refuseSingular writes PostgREST's refusal of a singular request whose
-// result held no row or more than one: HTTP 406 with code PGRST116 and the
-// given details.
+// refuseSingular writes PostgREST's refusal of a singular request whose result held no row or more
+// than one: HTTP 406 with code PGRST116 and the given details.
 func refuseSingular(t *testing.T, writer http.ResponseWriter, details string) {
 	t.Helper()
 	writer.WriteHeader(http.StatusNotAcceptable)
@@ -62,11 +60,10 @@ func refuseSingular(t *testing.T, writer http.ResponseWriter, details string) {
 	})
 }
 
-// TestCollectDecodesRows pins the read happy path end to end: rows decode
-// into the caller's type and the request reaches the wire with the cleaned
-// select list, the /rest/v1 path, the injected apikey header and the
-// plural-form Accept header (application/json - the singular form belongs
-// to CollectSingle alone).
+// TestCollectDecodesRows pins the read happy path end to end: rows decode into the caller's type
+// and the request reaches the wire with the cleaned select list, the /rest/v1 path, the injected
+// apikey header and the plural-form Accept header (application/json - the singular form belongs to
+// CollectSingle alone).
 func TestCollectDecodesRows(t *testing.T) {
 	var observed *http.Request
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -105,10 +102,10 @@ func TestCollectDecodesRows(t *testing.T) {
 	}
 }
 
-// TestCollectBareFrom pins the select-less read: a QueryBuilder is already a
-// complete query, so Collect accepts a bare From and the request reaches the
-// wire with an empty query string - no select parameter is invented, leaving
-// the all-columns projection to PostgREST's documented default of *.
+// TestCollectBareFrom pins the select-less read: a QueryBuilder is already a complete query, so
+// Collect accepts a bare From and the request reaches the wire with an empty query string - no
+// select parameter is invented, leaving the all-columns projection to PostgREST's documented
+// default of *.
 func TestCollectBareFrom(t *testing.T) {
 	var observed *http.Request
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -142,10 +139,9 @@ func TestCollectBareFrom(t *testing.T) {
 	}
 }
 
-// TestQueryBuilderPromotedModifierSkipsSelect pins promotion at the root:
-// every FilterBuilder method is available directly on a QueryBuilder, so a
-// modifier chains off From without a Select and no select parameter appears
-// on the wire.
+// TestQueryBuilderPromotedModifierSkipsSelect pins promotion at the root: every FilterBuilder
+// method is available directly on a QueryBuilder, so a modifier chains off From without a Select
+// and no select parameter appears on the wire.
 func TestQueryBuilderPromotedModifierSkipsSelect(t *testing.T) {
 	testCases := []struct {
 		name  string
@@ -187,10 +183,9 @@ func TestQueryBuilderPromotedModifierSkipsSelect(t *testing.T) {
 	}
 }
 
-// TestCollectSendsRangeValuesThroughScalarFilters pins the wire text of a
-// Range given to the filter methods whose value is typed any: the literal
-// rides bare in single-value position and double-quoted inside list
-// position, where its commas would otherwise split the elements.
+// TestCollectSendsRangeValuesThroughScalarFilters pins the wire text of a Range given to the filter
+// methods whose value is typed any: the literal rides bare in single-value position and
+// double-quoted inside list position, where its commas would otherwise split the elements.
 func TestCollectSendsRangeValuesThroughScalarFilters(t *testing.T) {
 	b := postgrest.From[instrument]("instruments")
 	testCases := []struct {
@@ -240,9 +235,9 @@ func TestCollectSendsRangeValuesThroughScalarFilters(t *testing.T) {
 	}
 }
 
-// TestCollectSendsNULLSpellingsInArrayLiterals pins the array literal each
-// array filter sends for elements spelling NULL in three letter cases,
-// followed by a nil value where the filter takes values typed any.
+// TestCollectSendsNULLSpellingsInArrayLiterals pins the array literal each array filter sends for
+// elements spelling NULL in three letter cases, followed by a nil value where the filter takes
+// values typed any.
 func TestCollectSendsNULLSpellingsInArrayLiterals(t *testing.T) {
 	builder := postgrest.From[instrument]("instruments")
 	spellings := []string{"NULL", "null", "Null"}
@@ -284,9 +279,8 @@ func TestCollectSendsNULLSpellingsInArrayLiterals(t *testing.T) {
 	}
 }
 
-// TestCollectEmptyResultYieldsEmptySlice pins Collect's documented
-// empty-result contract: a JSON [] decodes to an empty, non-nil slice, so
-// callers range over results without a nil check.
+// TestCollectEmptyResultYieldsEmptySlice pins Collect's documented empty-result contract: a JSON []
+// decodes to an empty, non-nil slice, so callers range over results without a nil check.
 func TestCollectEmptyResultYieldsEmptySlice(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		respond.Body(t, writer, []byte(`[]`))
@@ -310,11 +304,10 @@ func TestCollectEmptyResultYieldsEmptySlice(t *testing.T) {
 	testkit.AssertOKResponse(t, response)
 }
 
-// TestCollectPreservesRawRowBytes pins the json.RawMessage half of the
-// documented dynamic-container contract: Collect[json.RawMessage] defers
-// per-row decoding, each element carrying its row's JSON verbatim so
-// consumers can route or decode rows individually. The map[string]any half
-// is demonstrated by ExampleCollect_schemaDriven.
+// TestCollectPreservesRawRowBytes pins the json.RawMessage half of the documented dynamic-container
+// contract: Collect[json.RawMessage] defers per-row decoding, each element carrying its row's JSON
+// verbatim so consumers can route or decode rows individually. The map[string]any half is
+// demonstrated by ExampleCollect_schemaDriven.
 func TestCollectPreservesRawRowBytes(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
@@ -339,10 +332,10 @@ func TestCollectPreservesRawRowBytes(t *testing.T) {
 	testkit.AssertOKResponse(t, response)
 }
 
-// TestCollectReturnsResponseMetadata pins Response's wiring from the
-// Content-Range header: a reported total populates Count and an absent or
-// unknown one is -1. Parser edge cases live in TestParseContentRangeTotal;
-// this test proves the header value actually flows through the pipeline.
+// TestCollectReturnsResponseMetadata pins Response's wiring from the Content-Range header: a
+// reported total populates Count and an absent or unknown one is -1. Parser edge cases live in
+// TestParseContentRangeTotal; this test proves the header value actually flows through the
+// pipeline.
 func TestCollectReturnsResponseMetadata(t *testing.T) {
 	testCases := []struct {
 		name         string
@@ -384,8 +377,8 @@ func TestCollectReturnsResponseMetadata(t *testing.T) {
 	}
 }
 
-// TestCollectEmptySelectMeansAllColumns pins Select's documented contract
-// that an empty column list selects all columns, exactly as "*" does.
+// TestCollectEmptySelectMeansAllColumns pins Select's documented contract that an empty column list
+// selects all columns, exactly as "*" does.
 func TestCollectEmptySelectMeansAllColumns(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if got := request.URL.Query().Get("select"); got != "*" {
@@ -403,7 +396,8 @@ func TestCollectEmptySelectMeansAllColumns(t *testing.T) {
 
 			// Method-Under-Test:
 			// An explicit inclusion of query `select=*`, rather than relying upon the identical,
-			// implicit default the PostgREST service implements when select is not present in the query
+			// implicit default the PostgREST service implements when select is not present in the
+			// query
 			Select(""),
 	)
 	if err != nil {
@@ -415,9 +409,9 @@ func TestCollectEmptySelectMeansAllColumns(t *testing.T) {
 	testkit.AssertOKResponse(t, response)
 }
 
-// TestCollectPreservesQuotedIdentifiersInSelect pins the other half of
-// Select's cleaning contract: whitespace is stripped from the column list
-// except inside double-quoted identifiers, which must reach the wire intact.
+// TestCollectPreservesQuotedIdentifiersInSelect pins the other half of Select's cleaning contract:
+// whitespace is stripped from the column list except inside double-quoted identifiers, which must
+// reach the wire intact.
 func TestCollectPreservesQuotedIdentifiersInSelect(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if got, want := request.URL.Query().Get("select"), `"full name",id`; got != want {
@@ -443,9 +437,8 @@ func TestCollectPreservesQuotedIdentifiersInSelect(t *testing.T) {
 	testkit.AssertOKResponse(t, response)
 }
 
-// TestCollectAppliesRange pins behavior, especially around edge cases, when
-// using the Range method. This includes how it interacts with previous calls
-// to either itself or Limit.
+// TestCollectAppliesRange pins behavior, especially around edge cases, when using the Range method.
+// This includes how it interacts with previous calls to either itself or Limit.
 func TestCollectAppliesRange(t *testing.T) {
 	testCases := []struct {
 		name       string
@@ -564,10 +557,9 @@ func TestCollectAppliesRange(t *testing.T) {
 	}
 }
 
-// TestCollectReturnsTypedErrorForPostgRESTFailure pins the failure half of
-// the return contract: a non-2xx answer surfaces as an *Error carrying the
-// parsed body, while rows and Response stay zero - a failing status lives on
-// the error, never on Response.
+// TestCollectReturnsTypedErrorForPostgRESTFailure pins the failure half of the return contract: a
+// non-2xx answer surfaces as an *Error carrying the parsed body, while rows and Response stay
+// zero - a failing status lives on the error, never on Response.
 func TestCollectReturnsTypedErrorForPostgRESTFailure(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
@@ -592,10 +584,9 @@ func TestCollectReturnsTypedErrorForPostgRESTFailure(t *testing.T) {
 	testkit.AssertNoResults(t, rows, response)
 }
 
-// TestCollectPreservesUnparsableErrorBody pins newError's fallback: a
-// non-2xx body that is not the documented PostgREST error JSON (HTML from an
-// intermediary, for example) still surfaces as an *Error, with the raw body
-// preserved in Message so no diagnostic information is lost.
+// TestCollectPreservesUnparsableErrorBody pins newError's fallback: a non-2xx body that is not the
+// documented PostgREST error JSON (HTML from an intermediary, for example) still surfaces as an
+// *Error, with the raw body preserved in Message so no diagnostic information is lost.
 func TestCollectPreservesUnparsableErrorBody(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusServiceUnavailable)
@@ -625,10 +616,9 @@ func TestCollectPreservesUnparsableErrorBody(t *testing.T) {
 	testkit.AssertNoResults(t, rows, response)
 }
 
-// TestCollectWrapsDecodeFailure pins the remaining failure class: a 2xx
-// answer whose body does not decode is a wrapped failure, not an *Error
-// (that type means the server answered with an error), and rows and
-// Response stay zero.
+// TestCollectWrapsDecodeFailure pins the remaining failure class: a 2xx answer whose body does not
+// decode is a wrapped failure, not an *Error (that type means the server answered with an error),
+// and rows and Response stay zero.
 func TestCollectWrapsDecodeFailure(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
@@ -651,10 +641,9 @@ func TestCollectWrapsDecodeFailure(t *testing.T) {
 	testkit.AssertNoResults(t, rows, response)
 }
 
-// TestCollectReportsMissingTableWithoutIO pins ErrMissingTable's contract:
-// an empty table name is rejected before any request is sent, so the
-// sentinel costs no network round trip and the handler proves the absence
-// of I/O by failing the test if reached.
+// TestCollectReportsMissingTableWithoutIO pins ErrMissingTable's contract: an empty table name is
+// rejected before any request is sent, so the sentinel costs no network round trip and the handler
+// proves the absence of I/O by failing the test if reached.
 func TestCollectReportsMissingTableWithoutIO(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
 		t.Error("no HTTP request should be made for an empty table name")
@@ -675,9 +664,9 @@ func TestCollectReportsMissingTableWithoutIO(t *testing.T) {
 	testkit.AssertNoResults(t, rows, response)
 }
 
-// TestCollectReportsMissingClientWithoutIO pins ErrMissingClient's contract:
-// a nil client is rejected before anything else is inspected, so the
-// sentinel is reported instead of a panic on the absent client.
+// TestCollectReportsMissingClientWithoutIO pins ErrMissingClient's contract: a nil client is
+// rejected before anything else is inspected, so the sentinel is reported instead of a panic on the
+// absent client.
 func TestCollectReportsMissingClientWithoutIO(t *testing.T) {
 	_, _, err := postgrest.Collect(
 		t.Context(),
@@ -690,9 +679,9 @@ func TestCollectReportsMissingClientWithoutIO(t *testing.T) {
 	}
 }
 
-// TestCollectHonorsContextCancellation pins the context contract:
-// canceling the caller's context aborts the in-flight request and the
-// cause stays matchable with errors.Is through the wrapped chain.
+// TestCollectHonorsContextCancellation pins the context contract: canceling the caller's context
+// aborts the in-flight request and the cause stays matchable with errors.Is through the wrapped
+// chain.
 func TestCollectHonorsContextCancellation(t *testing.T) {
 	started := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
@@ -719,10 +708,9 @@ func TestCollectHonorsContextCancellation(t *testing.T) {
 	testkit.AssertNoResults(t, rows, response)
 }
 
-// TestBuildersForkIndependently pins builder immutability at the wire: one
-// QueryBuilder forked into divergent chains - two projections and a promoted
-// modifier - sends independent requests, none observing another. The
-// backing-slice aliasing subtlety underneath is pinned by the internal
+// TestBuildersForkIndependently pins builder immutability at the wire: one QueryBuilder forked into
+// divergent chains - two projections and a promoted modifier - sends independent requests, none
+// observing another. The backing-slice aliasing subtlety underneath is pinned by the internal
 // request package's tests.
 func TestBuildersForkIndependently(t *testing.T) {
 	queries := make(chan string, 3)
@@ -751,9 +739,9 @@ func TestBuildersForkIndependently(t *testing.T) {
 	}
 }
 
-// TestCollectSingleDecodesRow pins the singular read end to end: the request
-// reaches the wire with the singular-form Accept header and the lone JSON
-// object decodes into the caller's type directly, no array wrapper involved.
+// TestCollectSingleDecodesRow pins the singular read end to end: the request reaches the wire with
+// the singular-form Accept header and the lone JSON object decodes into the caller's type directly,
+// no array wrapper involved.
 func TestCollectSingleDecodesRow(t *testing.T) {
 	var observed *http.Request
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -780,10 +768,9 @@ func TestCollectSingleDecodesRow(t *testing.T) {
 	}
 }
 
-// TestCollectSingleReturnsZeroValuesOnError pins the failure contract: the
-// server's 406 PGRST116 answer surfaces as *Error with its fields untouched,
-// wrapping the sentinel its details stand for in either wording PostgREST
-// has used, and the returned row and Response are zero values.
+// TestCollectSingleReturnsZeroValuesOnError pins the failure contract: the server's 406 PGRST116
+// answer surfaces as *Error with its fields untouched, wrapping the sentinel its details stand for
+// in either wording PostgREST has used, and the returned row and Response are zero values.
 func TestCollectSingleReturnsZeroValuesOnError(t *testing.T) {
 	testCases := []struct {
 		name    string
@@ -823,10 +810,9 @@ func TestCollectSingleReturnsZeroValuesOnError(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybeDecodesRow pins the tolerant singular read end to
-// end: the request reaches the wire with the default plural Accept header -
-// never the singular form - and the lone row the Content-Range header counts
-// is unwrapped alongside true.
+// TestCollectSingleMaybeDecodesRow pins the tolerant singular read end to end: the request reaches
+// the wire with the default plural Accept header - never the singular form - and the lone row the
+// Content-Range header counts is unwrapped alongside true.
 func TestCollectSingleMaybeDecodesRow(t *testing.T) {
 	var observed *http.Request
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -857,10 +843,9 @@ func TestCollectSingleMaybeDecodesRow(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybeNoRows pins absence as an ordinary outcome: a result
-// the Content-Range header counts as no row yields the zero value alongside
-// false with no error, and the Response still carries the successful
-// request's metadata.
+// TestCollectSingleMaybeNoRows pins absence as an ordinary outcome: a result the Content-Range
+// header counts as no row yields the zero value alongside false with no error, and the Response
+// still carries the successful request's metadata.
 func TestCollectSingleMaybeNoRows(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
@@ -886,10 +871,9 @@ func TestCollectSingleMaybeNoRows(t *testing.T) {
 	testkit.AssertOKResponse(t, response)
 }
 
-// TestCollectSingleMaybeTooManyRows pins cardinality enforcement on a read:
-// a result the Content-Range header counts as more than one row fails with
-// ErrTooManyRows naming the count, built on the client and so no *Error,
-// with zero values throughout.
+// TestCollectSingleMaybeTooManyRows pins cardinality enforcement on a read: a result the
+// Content-Range header counts as more than one row fails with ErrTooManyRows naming the count,
+// built on the client and so no *Error, with zero values throughout.
 func TestCollectSingleMaybeTooManyRows(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
@@ -924,9 +908,9 @@ func TestCollectSingleMaybeTooManyRows(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybeReturnsZeroValuesOnError pins that server failures
-// pass through unchanged rather than being mistaken for cardinality
-// outcomes: a non-2xx answer surfaces as *Error with zero values throughout.
+// TestCollectSingleMaybeReturnsZeroValuesOnError pins that server failures pass through unchanged
+// rather than being mistaken for cardinality outcomes: a non-2xx answer surfaces as *Error with
+// zero values throughout.
 func TestCollectSingleMaybeReturnsZeroValuesOnError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusBadRequest)
@@ -958,10 +942,9 @@ func TestCollectSingleMaybeReturnsZeroValuesOnError(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybeCountsReadsFromContentRange pins where a read's row
-// count comes from: the range of the Content-Range header, and the body's
-// elements only without one, so that a function's single array value, which
-// the header counts as one row, is the row whole rather than its first
+// TestCollectSingleMaybeCountsReadsFromContentRange pins where a read's row count comes from: the
+// range of the Content-Range header, and the body's elements only without one, so that a function's
+// single array value, which the header counts as one row, is the row whole rather than its first
 // element.
 func TestCollectSingleMaybeCountsReadsFromContentRange(t *testing.T) {
 	testCases := []struct {
@@ -1020,9 +1003,9 @@ func TestCollectSingleMaybeCountsReadsFromContentRange(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybeDecodesASliceRow pins what a slice Row receives from a
-// function call, whose rows the Content-Range header counts: a function's
-// single array value, its empty and one-element forms and a set of two rows.
+// TestCollectSingleMaybeDecodesASliceRow pins what a slice Row receives from a function call, whose
+// rows the Content-Range header counts: a function's single array value, its empty and one-element
+// forms and a set of two rows.
 func TestCollectSingleMaybeDecodesASliceRow(t *testing.T) {
 	testCases := []struct {
 		name         string
@@ -1080,9 +1063,8 @@ func TestCollectSingleMaybeDecodesASliceRow(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybeKeepsAFunctionCallPlural pins that a function call is
-// a read whatever its method: the POST reaches the wire with the default
-// plural Accept header, never the singular form.
+// TestCollectSingleMaybeKeepsAFunctionCallPlural pins that a function call is a read whatever its
+// method: the POST reaches the wire with the default plural Accept header, never the singular form.
 func TestCollectSingleMaybeKeepsAFunctionCallPlural(t *testing.T) {
 	var observed *http.Request
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -1112,10 +1094,9 @@ func TestCollectSingleMaybeKeepsAFunctionCallPlural(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybeWriteIsCountedByTheServer pins the write end to end:
-// the update reaches the wire with the singular Accept header, asking for its
-// representation, so the server counts the rows it affects, and the one
-// object it answers with decodes as the row alongside true.
+// TestCollectSingleMaybeWriteIsCountedByTheServer pins the write end to end: the update reaches the
+// wire with the singular Accept header, asking for its representation, so the server counts the
+// rows it affects, and the one object it answers with decodes as the row alongside true.
 func TestCollectSingleMaybeWriteIsCountedByTheServer(t *testing.T) {
 	var observed *http.Request
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -1148,11 +1129,10 @@ func TestCollectSingleMaybeWriteIsCountedByTheServer(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybeWriteAffectingNoRow pins the server's 406 for a write
-// that affected no row, whose details carry "0 rows" as whole words in either
-// wording PostgREST has used, as the empty result with no error and a
-// Response reporting 200 in place of that status, with no count. A count of
-// ten rows is not no row.
+// TestCollectSingleMaybeWriteAffectingNoRow pins the server's 406 for a write that affected no row,
+// whose details carry "0 rows" as whole words in either wording PostgREST has used, as the empty
+// result with no error and a Response reporting 200 in place of that status, with no count. A count
+// of ten rows is not no row.
 func TestCollectSingleMaybeWriteAffectingNoRow(t *testing.T) {
 	testCases := []struct {
 		name      string
@@ -1189,9 +1169,9 @@ func TestCollectSingleMaybeWriteAffectingNoRow(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybeWriteAffectingMoreThanOneRow pins the server's 406
-// for a write it rolled back as the *Error with its fields untouched,
-// wrapping ErrTooManyRows, with zero values throughout.
+// TestCollectSingleMaybeWriteAffectingMoreThanOneRow pins the server's 406 for a write it rolled
+// back as the *Error with its fields untouched, wrapping ErrTooManyRows, with zero values
+// throughout.
 func TestCollectSingleMaybeWriteAffectingMoreThanOneRow(t *testing.T) {
 	row, found, response, err := postgrest.CollectSingleMaybe(
 		t.Context(),
@@ -1214,8 +1194,8 @@ func TestCollectSingleMaybeWriteAffectingMoreThanOneRow(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybeWriteOtherNotAcceptableUnchanged pins that a 406 of
-// any other code surfaces as the *Error it is, wrapping nothing.
+// TestCollectSingleMaybeWriteOtherNotAcceptableUnchanged pins that a 406 of any other code surfaces
+// as the *Error it is, wrapping nothing.
 func TestCollectSingleMaybeWriteOtherNotAcceptableUnchanged(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusNotAcceptable)
@@ -1244,13 +1224,11 @@ func TestCollectSingleMaybeWriteOtherNotAcceptableUnchanged(t *testing.T) {
 	}
 }
 
-// TestCollectSingleMaybeWriteToATableNamedRPC pins that a write through
-// CollectSingleMaybe to a table named rpc, the path segment PostgREST mounts
-// its functions under, is a write like any other: it reaches the wire in the
-// singular format, so the server counts the rows it affects. The handler
-// refuses it as PostgREST refuses a write that affects two rows, and the call
-// fails with the server's *Error wrapping ErrTooManyRows, with zero values
-// throughout.
+// TestCollectSingleMaybeWriteToATableNamedRPC pins that a write through CollectSingleMaybe to a
+// table named rpc, the path segment PostgREST mounts its functions under, is a write like any
+// other: it reaches the wire in the singular format, so the server counts the rows it affects. The
+// handler refuses it as PostgREST refuses a write that affects two rows, and the call fails with
+// the server's *Error wrapping ErrTooManyRows, with zero values throughout.
 func TestCollectSingleMaybeWriteToATableNamedRPC(t *testing.T) {
 	rows := []instrument{{ID: 1, Name: "viola"}, {ID: 2, Name: "viola"}}
 	table := postgrest.From[instrument]("rpc")

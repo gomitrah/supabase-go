@@ -13,8 +13,7 @@ import (
 	"github.com/supabase/supabase-go/integration-testing/testkit"
 )
 
-// newAdmin wires the admin surface of an Auth client holding the local
-// stack's secret key.
+// newAdmin wires the admin surface of an Auth client holding the local stack's secret key.
 func newAdmin(t *testing.T) *auth.Admin {
 	t.Helper()
 	projectURL, secretKey := testkit.SecretCredentials(t)
@@ -25,9 +24,8 @@ func newAdmin(t *testing.T) *auth.Admin {
 	return client.Admin()
 }
 
-// TestAdminUserLifecycle proves the whole spine on one user: create returns
-// the user as stored, get round-trips it by id, delete removes it and get
-// then answers 404.
+// TestAdminUserLifecycle proves the whole spine on one user: create returns the user as stored, get
+// round-trips it by id, delete removes it and get then answers 404.
 func TestAdminUserLifecycle(t *testing.T) {
 	admin := newAdmin(t)
 	email := testkit.UniqueEmail(t)
@@ -86,11 +84,10 @@ func TestAdminUserLifecycle(t *testing.T) {
 	}
 }
 
-// TestAdminSoftDeleteUser proves deactivation keeps the user readable: the
-// soft-deleted user answers get with DeletedAt set and an obfuscated email, a
-// repeat soft delete succeeds while changing neither value, and the bare
-// delete, which sends no body and leaves the mode to the server's default,
-// then removes the record.
+// TestAdminSoftDeleteUser proves deactivation keeps the user readable: the soft-deleted user
+// answers get with DeletedAt set and an obfuscated email, a repeat soft delete succeeds while
+// changing neither value, and the bare delete, which sends no body and leaves the mode to the
+// server's default, then removes the record.
 func TestAdminSoftDeleteUser(t *testing.T) {
 	admin := newAdmin(t)
 	email := testkit.UniqueEmail(t)
@@ -152,10 +149,9 @@ func TestAdminSoftDeleteUser(t *testing.T) {
 	}
 }
 
-// TestAdminUpdateUser walks one user through each update the attributes
-// express: a new email, a metadata merge that leaves untouched keys alone, a
-// nil-valued key as a delete, role with application metadata, then a ban
-// raised and lifted.
+// TestAdminUpdateUser walks one user through each update the attributes express: a new email, a
+// metadata merge that leaves untouched keys alone, a nil-valued key as a delete, role with
+// application metadata, then a ban raised and lifted.
 func TestAdminUpdateUser(t *testing.T) {
 	admin := newAdmin(t)
 	email := testkit.UniqueEmail(t)
@@ -252,10 +248,9 @@ func TestAdminUpdateUser(t *testing.T) {
 	}
 }
 
-// TestAdminListUsersPagination proves the page walk against the live stack:
-// a two-per-page listing has full pages, a true next page and a last page,
-// and walking every page finds each created user exactly where the pages
-// say.
+// TestAdminListUsersPagination proves the page walk against the live stack: a two-per-page listing
+// has full pages, a true next page and a last page, and walking every page finds each created user
+// exactly where the pages say.
 func TestAdminListUsersPagination(t *testing.T) {
 	admin := newAdmin(t)
 

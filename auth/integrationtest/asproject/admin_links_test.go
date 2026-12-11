@@ -11,10 +11,9 @@ import (
 	"github.com/supabase/supabase-go/integration-testing/testkit"
 )
 
-// TestAdminInviteUser proves invite creates the user and marks the
-// invitation: the returned user carries the email, the metadata and an
-// invited-at timestamp, and the 200 itself proves the stack accepted the
-// invitation email for delivery.
+// TestAdminInviteUser proves invite creates the user and marks the invitation: the returned user
+// carries the email, the metadata and an invited-at timestamp, and the 200 itself proves the stack
+// accepted the invitation email for delivery.
 func TestAdminInviteUser(t *testing.T) {
 	admin := newAdmin(t)
 	email := testkit.UniqueEmail(t)
@@ -44,10 +43,9 @@ func TestAdminInviteUser(t *testing.T) {
 	}
 }
 
-// TestAdminGenerateLinks mints one link of every kind against a single user:
-// signup creates them, recovery and magiclink act on them existing, and the
-// email-change pair covers both delivery targets. Each link must carry its
-// verification artifacts and name its kind.
+// TestAdminGenerateLinks mints one link of every kind against a single user: signup creates them,
+// recovery and magiclink act on them existing, and the email-change pair covers both delivery
+// targets. Each link must carry its verification artifacts and name its kind.
 func TestAdminGenerateLinks(t *testing.T) {
 	admin := newAdmin(t)
 	ctx := t.Context()
@@ -99,8 +97,8 @@ func TestAdminGenerateLinks(t *testing.T) {
 		t.Errorf("VerificationType = %q, want magiclink", magic.VerificationType())
 	}
 
-	// The email-change pair needs secure email change, which the local
-	// stack turns on by default through auth.email.double_confirm_changes.
+	// The email-change pair needs secure email change, which the local stack turns on by default
+	// through auth.email.double_confirm_changes.
 	newEmail := testkit.UniqueEmail(t)
 	toCurrent, err := admin.GenerateLink(ctx, auth.NewLinkRequest(email).EmailChangeToCurrent(newEmail))
 	if err != nil {
@@ -129,9 +127,8 @@ func TestAdminGenerateLinks(t *testing.T) {
 	}
 }
 
-// TestGenerateLinkUnknownUser proves the modes that demand an existing user
-// surface the server's rejection: recovery for an address that was never
-// signed up answers HTTP 404.
+// TestGenerateLinkUnknownUser proves the modes that demand an existing user surface the server's
+// rejection: recovery for an address that was never signed up answers HTTP 404.
 func TestGenerateLinkUnknownUser(t *testing.T) {
 	admin := newAdmin(t)
 
@@ -145,11 +142,10 @@ func TestGenerateLinkUnknownUser(t *testing.T) {
 	}
 }
 
-// TestGenerateLinkZeroValueLiteral pins the one escape the link request's
-// typestate cannot close: a composite literal of a mode type compiles while
-// carrying neither email nor mode. The server is the gate that catches it,
-// rejecting the request at its first validation with HTTP 400 before acting
-// on anything.
+// TestGenerateLinkZeroValueLiteral pins the one escape the link request's typestate cannot close: a
+// composite literal of a mode type compiles while carrying neither email nor mode. The server is
+// the gate that catches it, rejecting the request at its first validation with HTTP 400 before
+// acting on anything.
 func TestGenerateLinkZeroValueLiteral(t *testing.T) {
 	admin := newAdmin(t)
 

@@ -50,9 +50,8 @@ func TestGetClaimsVerifiesAsymmetricLocally(t *testing.T) {
 	}
 }
 
-// TestGetClaimsReturnsSignatureCopy pins the returned signature to the token's
-// actual signature bytes and proves it is a copy: corrupting one read's bytes
-// must not bleed into the next.
+// TestGetClaimsReturnsSignatureCopy pins the returned signature to the token's actual signature
+// bytes and proves it is a copy: corrupting one read's bytes must not bleed into the next.
 func TestGetClaimsReturnsSignatureCopy(t *testing.T) {
 	signer := testkit.NewES256(t, "kid-1")
 	mock := newMockAuthServer(t, signer)
@@ -93,9 +92,8 @@ func TestGetClaimsRejectsTamperedSignature(t *testing.T) {
 	}
 }
 
-// TestGetClaimsAlgorithmBinding pins how GetClaims treats a token by the
-// algorithm its matched key binds and the one its header names: the outcome
-// and the requests made in reaching it.
+// TestGetClaimsAlgorithmBinding pins how GetClaims treats a token by the algorithm its matched key
+// binds and the one its header names: the outcome and the requests made in reaching it.
 func TestGetClaimsAlgorithmBinding(t *testing.T) {
 	ed448PublicKey := base64.RawURLEncoding.EncodeToString(make([]byte, 57))
 	otherP384Key := testkit.NewES384(t, "kid-1").PublicJWK()
@@ -122,9 +120,9 @@ func TestGetClaimsAlgorithmBinding(t *testing.T) {
 		{"header naming ES256 for a P-384 key", testkit.NewES384(t, "kid-1").ProposingAlgorithm("ES256"), nil, auth.ErrInvalidSignature, 0, 1},
 		{"P-384 key whose alg is ES256", testkit.NewES384(t, "kid-1"), map[string]any{"alg": "ES256"}, nil, 1, 1},
 
-		// ML-DSA-65 (RFC 9964) is a registered algorithm this client does not
-		// know. A token naming one is the Auth server's to verify, never an
-		// error here. Its key id prompts no look at the JWK Set.
+		// ML-DSA-65 (RFC 9964) is a registered algorithm this client does not know. A token naming
+		// one is the Auth server's to verify, never an error here. Its key id prompts no look at
+		// the JWK Set.
 		{"header naming an algorithm this client does not know", testkit.NewES256(t, "kid-1").ProposingAlgorithm("ML-DSA-65"), nil, nil, 1, 0},
 	}
 	for _, testCase := range testCases {
@@ -153,14 +151,13 @@ func TestGetClaimsAlgorithmBinding(t *testing.T) {
 	}
 }
 
-// TestGetClaimsVerifiesBesideUnusableKey pins that a published key this
-// client cannot verify with leaves the set's other keys in use: a token one
-// of them signed is verified locally.
+// TestGetClaimsVerifiesBesideUnusableKey pins that a published key this client cannot verify with
+// leaves the set's other keys in use: a token one of them signed is verified locally.
 func TestGetClaimsVerifiesBesideUnusableKey(t *testing.T) {
 	signer := testkit.NewES256(t, "kid-1")
 	mock := newMockAuthServer(t, signer)
-	// A key of the kty RFC 9964 registers for ML-DSA, published ahead of the
-	// signer's key. That kty binds no algorithm here.
+	// A key of the kty RFC 9964 registers for ML-DSA, published ahead of the signer's key. That kty
+	// binds no algorithm here.
 	unusableKey := map[string]any{"kty": "AKP", "kid": "kid-2", "alg": "ML-DSA-65"}
 	mock.keys = append([]map[string]any{unusableKey}, mock.keys...)
 	client := mock.client(t)
@@ -193,13 +190,11 @@ func TestGetClaimsRejectsExpired(t *testing.T) {
 	}
 }
 
-// TestGetClaimsNotBeforeClaim pins how GetClaims treats a token's nbf claim
-// on each verification route: the outcome and the requests made in reaching
-// it.
+// TestGetClaimsNotBeforeClaim pins how GetClaims treats a token's nbf claim on each verification
+// route: the outcome and the requests made in reaching it.
 func TestGetClaimsNotBeforeClaim(t *testing.T) {
 	signer := testkit.NewES256(t, "kid-1")
-	// An Ed448 key, which this client cannot verify with, published beside the
-	// signer's key.
+	// An Ed448 key, which this client cannot verify with, published beside the signer's key.
 	ed448Key := map[string]any{"kty": "OKP", "kid": "kid-2", "crv": "Ed448", "x": base64.RawURLEncoding.EncodeToString(make([]byte, 57))}
 	legacyToken := func(t *testing.T, claims map[string]any) string {
 		t.Helper()
@@ -254,10 +249,9 @@ func TestGetClaimsNotBeforeClaim(t *testing.T) {
 	}
 }
 
-// TestGetClaimsNotBeforeClaimAheadOfClock pins how far ahead of the local
-// clock the nbf claim of a locally verified token may be. Each case runs in a
-// bubble, whose clock stands still while nothing waits, so the claim is ahead
-// of the clock by exactly the time the case names.
+// TestGetClaimsNotBeforeClaimAheadOfClock pins how far ahead of the local clock the nbf claim of a
+// locally verified token may be. Each case runs in a bubble, whose clock stands still while nothing
+// waits, so the claim is ahead of the clock by exactly the time the case names.
 func TestGetClaimsNotBeforeClaimAheadOfClock(t *testing.T) {
 	testCases := []struct {
 		name    string
@@ -296,10 +290,9 @@ func TestGetClaimsNotBeforeClaimAheadOfClock(t *testing.T) {
 	}
 }
 
-// TestGetClaimsNotBeforeClaimRejectedByServer pins the outcome for a token
-// routed to the server ahead of its nbf claim, which the Auth server rejects
-// with the bad_jwt code: the error returned and the requests made in reaching
-// it.
+// TestGetClaimsNotBeforeClaimRejectedByServer pins the outcome for a token routed to the server
+// ahead of its nbf claim, which the Auth server rejects with the bad_jwt code: the error returned
+// and the requests made in reaching it.
 func TestGetClaimsNotBeforeClaimRejectedByServer(t *testing.T) {
 	mock := newMockAuthServer(t)
 	mock.userStatus = badJWT.status
@@ -334,8 +327,8 @@ func TestGetClaimsRoutesLegacyTokenToServer(t *testing.T) {
 	mock := newMockAuthServer(t)
 	client := mock.client(t)
 
-	// A legacy HS256 token cannot be verified locally, so the claims are trusted
-	// only after the Auth server confirms the token with a 200.
+	// A legacy HS256 token cannot be verified locally, so the claims are trusted only after the
+	// Auth server confirms the token with a 200.
 	result, err := client.GetClaims(context.Background(), testkit.CraftToken(t, "HS256", "", testkit.DefaultClaims()))
 	if err != nil {
 		t.Fatalf("GetClaims: %v", err)
@@ -381,10 +374,9 @@ func TestGetClaimsUnknownKeyIDFallsBackToServer(t *testing.T) {
 		t.Errorf("user endpoint hit %d times, want 1 (fallback for unknown kid)", hits)
 	}
 
-	// The first download lacked the kid, so a second unknown-kid token forces
-	// one refetch, whose fruitless answer opens the backoff window: a third,
-	// arriving straight after, is answered from the set just fetched, and only
-	// the server round trip repeats.
+	// The first download lacked the kid, so a second unknown-kid token forces one refetch, whose
+	// fruitless answer opens the backoff window: a third, arriving straight after, is answered from
+	// the set just fetched, and only the server round trip repeats.
 	for range 2 {
 		if _, err := client.GetClaims(context.Background(), foreign.Token(t, testkit.DefaultClaims())); err != nil {
 			t.Fatalf("GetClaims (repeated): %v", err)
@@ -404,8 +396,8 @@ func TestGetClaimsJWKSetFetchFailureSurfaces(t *testing.T) {
 	mock.jwkSetStatus = 500
 	client := mock.client(t)
 
-	// A discovery failure fails the call rather than falling back: the server's
-	// response surfaces as *auth.Error, shaped by the fetch closure.
+	// A discovery failure fails the call rather than falling back: the server's response surfaces
+	// as *auth.Error, shaped by the fetch closure.
 	_, err := client.GetClaims(context.Background(), signer.Token(t, testkit.DefaultClaims()))
 	var serverError *auth.Error
 	if !errors.As(err, &serverError) {

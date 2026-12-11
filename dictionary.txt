@@ -8,6 +8,7 @@ bcrypt
 bytea
 codegen
 commentchecker
+commentwidth
 contravariance
 customprovider
 cyclop

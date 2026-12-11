@@ -1,7 +1,7 @@
-// Package asproject exercises the auth module against the live local Supabase
-// stack that scripts/integration-test.sh starts, as the project: the secret
-// key is in the package's environment, for the admin surface and for tests
-// whose subject is the boundary between the project and a signed-in user.
+// Package asproject exercises the auth module against the live local Supabase stack that
+// scripts/integration-test.sh starts, as the project: the secret key is in the package's
+// environment, for the admin surface and for tests whose subject is the boundary between the
+// project and a signed-in user.
 package asproject
 
 import (
@@ -12,8 +12,8 @@ import (
 	"github.com/supabase/supabase-go/integration-testing/testkit"
 )
 
-// newAuthClient wires an Auth client holding the local stack's publishable
-// key: the signed-in user's side of a boundary test.
+// newAuthClient wires an Auth client holding the local stack's publishable key: the signed-in
+// user's side of a boundary test.
 func newAuthClient(t *testing.T) *auth.Client {
 	t.Helper()
 	projectURL, apiKey := testkit.Credentials(t)
@@ -24,8 +24,8 @@ func newAuthClient(t *testing.T) *auth.Client {
 	return client
 }
 
-// assertServerError asserts that err is an *auth.Error carrying status and
-// code, and that result, the value returned beside it, is nil.
+// assertServerError asserts that err is an *auth.Error carrying status and code, and that result,
+// the value returned beside it, is nil.
 func assertServerError[T any](t *testing.T, result *T, err error, status int, code string) {
 	t.Helper()
 	var serverError *auth.Error

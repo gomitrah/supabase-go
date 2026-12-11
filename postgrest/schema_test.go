@@ -7,9 +7,9 @@ import (
 	"github.com/supabase/supabase-go/postgrest"
 )
 
-// assertProfileHeaders asserts the recorded request carried exactly the wanted
-// profile headers. An empty want asserts that header's absence, so a read
-// expects ("personal", "") and a write ("", "personal").
+// assertProfileHeaders asserts the recorded request carried exactly the wanted profile headers. An
+// empty want asserts that header's absence, so a read expects ("personal", "") and a write ("",
+// "personal").
 func assertProfileHeaders(t *testing.T, header http.Header, wantAcceptProfile, wantContentProfile string) {
 	t.Helper()
 	if got := header.Get("Accept-Profile"); got != wantAcceptProfile {
@@ -20,9 +20,8 @@ func assertProfileHeaders(t *testing.T, header http.Header, wantAcceptProfile, w
 	}
 }
 
-// TestWithSchemaSendsAcceptProfileOnRead proves a read through a schema-bound
-// client names the schema on Accept-Profile, the header PostgREST reads for a
-// GET.
+// TestWithSchemaSendsAcceptProfileOnRead proves a read through a schema-bound client names the
+// schema on Accept-Profile, the header PostgREST reads for a GET.
 func TestWithSchemaSendsAcceptProfileOnRead(t *testing.T) {
 	server, recorder := newRecordingServer(t)
 	client := newClient(t, server.URL).WithSchema("personal")
@@ -33,9 +32,8 @@ func TestWithSchemaSendsAcceptProfileOnRead(t *testing.T) {
 	assertProfileHeaders(t, recorder.only(t), "personal", "")
 }
 
-// TestWithSchemaSendsContentProfileOnWrites proves each write verb names the
-// schema on Content-Profile, the header PostgREST reads for POST, PATCH and
-// DELETE.
+// TestWithSchemaSendsContentProfileOnWrites proves each write verb names the schema on
+// Content-Profile, the header PostgREST reads for POST, PATCH and DELETE.
 func TestWithSchemaSendsContentProfileOnWrites(t *testing.T) {
 	testCases := []struct {
 		name     string
@@ -59,8 +57,8 @@ func TestWithSchemaSendsContentProfileOnWrites(t *testing.T) {
 	}
 }
 
-// TestWithSchemaSendsContentProfileOnRPC proves a POST function call carries
-// the schema on Content-Profile.
+// TestWithSchemaSendsContentProfileOnRPC proves a POST function call carries the schema on
+// Content-Profile.
 func TestWithSchemaSendsContentProfileOnRPC(t *testing.T) {
 	server, recorder := newRecordingServer(t)
 	client := newClient(t, server.URL).WithSchema("personal")
@@ -74,8 +72,8 @@ func TestWithSchemaSendsContentProfileOnRPC(t *testing.T) {
 	assertProfileHeaders(t, recorder.only(t), "", "personal")
 }
 
-// TestWithSchemaSendsAcceptProfileOnReadOnlyRPC proves a read-only function
-// call, sent as a GET, carries the schema on Accept-Profile instead.
+// TestWithSchemaSendsAcceptProfileOnReadOnlyRPC proves a read-only function call, sent as a GET,
+// carries the schema on Accept-Profile instead.
 func TestWithSchemaSendsAcceptProfileOnReadOnlyRPC(t *testing.T) {
 	server, recorder := newRecordingServer(t)
 	client := newClient(t, server.URL).WithSchema("personal")
@@ -89,8 +87,8 @@ func TestWithSchemaSendsAcceptProfileOnReadOnlyRPC(t *testing.T) {
 	assertProfileHeaders(t, recorder.only(t), "personal", "")
 }
 
-// TestWithoutSchemaSendsNoProfileHeaders proves a client with no schema set
-// sends neither profile header, leaving the server's default schema in force.
+// TestWithoutSchemaSendsNoProfileHeaders proves a client with no schema set sends neither profile
+// header, leaving the server's default schema in force.
 func TestWithoutSchemaSendsNoProfileHeaders(t *testing.T) {
 	server, recorder := newRecordingServer(t)
 	client := newClient(t, server.URL)
@@ -101,8 +99,8 @@ func TestWithoutSchemaSendsNoProfileHeaders(t *testing.T) {
 	assertProfileHeaders(t, recorder.only(t), "", "")
 }
 
-// TestWithSchemaLeavesBaseClientUnchanged proves deriving a schema-bound client
-// does not mutate the receiver: the base client still sends no profile header.
+// TestWithSchemaLeavesBaseClientUnchanged proves deriving a schema-bound client does not mutate the
+// receiver: the base client still sends no profile header.
 func TestWithSchemaLeavesBaseClientUnchanged(t *testing.T) {
 	server, recorder := newRecordingServer(t)
 	base := newClient(t, server.URL)
@@ -115,8 +113,8 @@ func TestWithSchemaLeavesBaseClientUnchanged(t *testing.T) {
 	assertProfileHeaders(t, recorder.only(t), "", "")
 }
 
-// TestWithSchemaEmptySchemaRestoresDefault proves an empty schema clears an
-// earlier selection, returning to the no-profile-header default.
+// TestWithSchemaEmptySchemaRestoresDefault proves an empty schema clears an earlier selection,
+// returning to the no-profile-header default.
 func TestWithSchemaEmptySchemaRestoresDefault(t *testing.T) {
 	server, recorder := newRecordingServer(t)
 	client := newClient(t, server.URL).WithSchema("personal").WithSchema("")
@@ -127,8 +125,7 @@ func TestWithSchemaEmptySchemaRestoresDefault(t *testing.T) {
 	assertProfileHeaders(t, recorder.only(t), "", "")
 }
 
-// TestWithSchemaReplacesEarlierSchema proves a later WithSchema wins over an
-// earlier one.
+// TestWithSchemaReplacesEarlierSchema proves a later WithSchema wins over an earlier one.
 func TestWithSchemaReplacesEarlierSchema(t *testing.T) {
 	server, recorder := newRecordingServer(t)
 	client := newClient(t, server.URL).WithSchema("first").WithSchema("second")

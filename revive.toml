@@ -141,8 +141,9 @@ arguments = [[], ["JWK", "JWKS", "JWT", "MFA", "OIDC", "OTP", "PKCE", "RLS", "SD
 # - epoch-naming, inefficient-map-lookup, time-equal: they need type information, and where a directory also holds external tests, revive type-checks only one of its two packages, chosen afresh on every run
 #
 # Flag idioms this codebase uses on purpose:
+# - line-length-limit: a line of code wider than the limit, which sdkchecker's commentwidth analyzer sets for comment lines alone
 # - modifies-parameter: reassigning a parameter, as when defaulting a nil one
 # - nested-structs: an anonymous struct as a field's type, which decodes a nested JSON object in place
 #
 # Enforce a limit or a list of the project's own choosing, and this codebase sets none:
-# - add-constant, argument-limit, banned-characters, cognitive-complexity, comments-density, cyclomatic, file-header, file-length-limit, function-length, function-result-limit, imports-blocklist, line-length-limit, max-control-nesting, max-public-structs, string-format
+# - add-constant, argument-limit, banned-characters, cognitive-complexity, comments-density, cyclomatic, file-header, file-length-limit, function-length, function-result-limit, imports-blocklist, max-control-nesting, max-public-structs, string-format

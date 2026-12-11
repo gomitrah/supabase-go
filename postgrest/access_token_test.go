@@ -18,14 +18,13 @@ import (
 	"github.com/supabase/supabase-go/postgrest/internal/respond"
 )
 
-// testAPIKey is the project key every test client is constructed with. The
-// access-token tests assert it keeps traveling on the apikey header, never
-// displaced by a resolved user token.
+// testAPIKey is the project key every test client is constructed with. The access-token tests
+// assert it keeps traveling on the apikey header, never displaced by a resolved user token.
 const testAPIKey = "TEST_API_KEY"
 
-// headerRecorder collects a clone of each request's headers. httptest serves
-// each request in its own goroutine, so record and read are mutex-guarded;
-// reading after the served calls have returned is safe by that same lock.
+// headerRecorder collects a clone of each request's headers. httptest serves each request in its
+// own goroutine, so record and read are mutex-guarded; reading after the served calls have returned
+// is safe by that same lock.
 type headerRecorder struct {
 	mutex   sync.Mutex
 	headers []http.Header
@@ -43,8 +42,7 @@ func (r *headerRecorder) all() []http.Header {
 	return slices.Clone(r.headers)
 }
 
-// only returns the single recorded request's headers, failing when the count
-// is not exactly one.
+// only returns the single recorded request's headers, failing when the count is not exactly one.
 func (r *headerRecorder) only(t *testing.T) http.Header {
 	t.Helper()
 	all := r.all()
@@ -54,8 +52,8 @@ func (r *headerRecorder) only(t *testing.T) http.Header {
 	return all[0]
 }
 
-// newRecordingServer starts a test server that records each request's headers
-// and answers every request with an empty JSON array.
+// newRecordingServer starts a test server that records each request's headers and answers every
+// request with an empty JSON array.
 func newRecordingServer(t *testing.T) (*httptest.Server, *headerRecorder) {
 	t.Helper()
 	recorder := &headerRecorder{}
@@ -68,15 +66,15 @@ func newRecordingServer(t *testing.T) (*httptest.Server, *headerRecorder) {
 	return server, recorder
 }
 
-// authorizationEcho decodes the one-row body the echo server returns, carrying
-// back the Authorization header the request arrived with.
+// authorizationEcho decodes the one-row body the echo server returns, carrying back the
+// Authorization header the request arrived with.
 type authorizationEcho struct {
 	Authorization string `json:"authorization"`
 }
 
-// newEchoAuthorizationServer starts a test server answering each request with a
-// one-row body echoing that request's Authorization header, so a concurrent
-// caller verifies its own token round-tripped without shared assertion state.
+// newEchoAuthorizationServer starts a test server answering each request with a one-row body
+// echoing that request's Authorization header, so a concurrent caller verifies its own token
+// round-tripped without shared assertion state.
 func newEchoAuthorizationServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -102,15 +100,15 @@ func newClient(t *testing.T, serverURL string, options ...configuration.Option) 
 	return client
 }
 
-// constantToken is the documented attachment for a token already in hand: a
-// provider resolving to the given token.
+// constantToken is the documented attachment for a token already in hand: a provider resolving to
+// the given token.
 func constantToken(token string) configuration.AccessTokenProvider {
 	return func(context.Context) (string, error) { return token, nil }
 }
 
-// TestClientWithAccessTokenProviderSendsBearer proves a derived client sends
-// the resolved token as a Bearer credential while the project key stays on the
-// apikey header and the SDK's X-Client-Info is untouched.
+// TestClientWithAccessTokenProviderSendsBearer proves a derived client sends the resolved token as
+// a Bearer credential while the project key stays on the apikey header and the SDK's X-Client-Info
+// is untouched.
 func TestClientWithAccessTokenProviderSendsBearer(t *testing.T) {
 	server, recorder := newRecordingServer(t)
 	client := newClient(t, server.URL).WithAccessTokenProvider(constantToken("token-a"))
@@ -131,9 +129,8 @@ func TestClientWithAccessTokenProviderSendsBearer(t *testing.T) {
 	}
 }
 
-// TestClientWithAccessTokenProviderLeavesBaseUnchanged proves copy-on-derive:
-// deriving never touches the receiver, and chained derivation sends the latest
-// token.
+// TestClientWithAccessTokenProviderLeavesBaseUnchanged proves copy-on-derive: deriving never
+// touches the receiver, and chained derivation sends the latest token.
 func TestClientWithAccessTokenProviderLeavesBaseUnchanged(t *testing.T) {
 	t.Run("base client carries no Authorization after deriving", func(t *testing.T) {
 		server, recorder := newRecordingServer(t)
@@ -164,9 +161,8 @@ func TestClientWithAccessTokenProviderLeavesBaseUnchanged(t *testing.T) {
 	})
 }
 
-// TestWithAccessTokenProviderOptionScopesOneCall proves the per-read option
-// sets the header for its call alone: the same client's next call without it
-// carries none.
+// TestWithAccessTokenProviderOptionScopesOneCall proves the per-read option sets the header for its
+// call alone: the same client's next call without it carries none.
 func TestWithAccessTokenProviderOptionScopesOneCall(t *testing.T) {
 	server, recorder := newRecordingServer(t)
 	client := newClient(t, server.URL)
@@ -197,9 +193,9 @@ func TestWithAccessTokenProviderOptionScopesOneCall(t *testing.T) {
 	}
 }
 
-// TestWithAccessTokenProviderOptionReplacesClientProvider proves the option's
-// provider replaces the client's for that call - the client's is never invoked -
-// and that a later option replaces an earlier one.
+// TestWithAccessTokenProviderOptionReplacesClientProvider proves the option's provider replaces the
+// client's for that call - the client's is never invoked - and that a later option replaces an
+// earlier one.
 func TestWithAccessTokenProviderOptionReplacesClientProvider(t *testing.T) {
 	t.Run("option replaces the client provider without invoking it", func(t *testing.T) {
 		server, recorder := newRecordingServer(t)
@@ -244,10 +240,9 @@ func TestWithAccessTokenProviderOptionReplacesClientProvider(t *testing.T) {
 	})
 }
 
-// TestWithAccessTokenProviderFailsClosed proves a nil provider or an empty
-// resolution fails the call with ErrMissingAccessToken before any I/O, through
-// either layer, and that an explicit per-read attachment never falls back to
-// the client's provider.
+// TestWithAccessTokenProviderFailsClosed proves a nil provider or an empty resolution fails the
+// call with ErrMissingAccessToken before any I/O, through either layer, and that an explicit
+// per-read attachment never falls back to the client's provider.
 func TestWithAccessTokenProviderFailsClosed(t *testing.T) {
 	testCases := []struct {
 		name string
@@ -316,8 +311,8 @@ func TestWithAccessTokenProviderFailsClosed(t *testing.T) {
 	}
 }
 
-// TestWithAccessTokenProviderErrorPropagates proves a provider's own error
-// fails the call, wrapped and matchable, with no request sent.
+// TestWithAccessTokenProviderErrorPropagates proves a provider's own error fails the call, wrapped
+// and matchable, with no request sent.
 func TestWithAccessTokenProviderErrorPropagates(t *testing.T) {
 	server, recorder := newRecordingServer(t)
 	sentinel := errors.New("token vend failed")
@@ -337,9 +332,8 @@ func TestWithAccessTokenProviderErrorPropagates(t *testing.T) {
 	}
 }
 
-// TestAccessTokenProviderReceivesCallContext proves the provider observes the
-// exact context passed to the read, so deadlines and cancellation flow into
-// token resolution.
+// TestAccessTokenProviderReceivesCallContext proves the provider observes the exact context passed
+// to the read, so deadlines and cancellation flow into token resolution.
 func TestAccessTokenProviderReceivesCallContext(t *testing.T) {
 	server, _ := newRecordingServer(t)
 
@@ -363,9 +357,8 @@ func TestAccessTokenProviderReceivesCallContext(t *testing.T) {
 	}
 }
 
-// TestWithAccessTokenProviderAppliesToExecute proves the header rides the
-// mutation path too: an Execute of an Insert through a derived client carries
-// the resolved token.
+// TestWithAccessTokenProviderAppliesToExecute proves the header rides the mutation path too: an
+// Execute of an Insert through a derived client carries the resolved token.
 func TestWithAccessTokenProviderAppliesToExecute(t *testing.T) {
 	server, recorder := newRecordingServer(t)
 	client := newClient(t, server.URL).WithAccessTokenProvider(constantToken("write-token"))
@@ -382,9 +375,8 @@ func TestWithAccessTokenProviderAppliesToExecute(t *testing.T) {
 	}
 }
 
-// TestWithAccessTokenProviderGlobalHeaderPrecedence proves a resolved token
-// wins over a construction-time global Authorization default, while a base
-// client still sends that default.
+// TestWithAccessTokenProviderGlobalHeaderPrecedence proves a resolved token wins over a
+// construction-time global Authorization default, while a base client still sends that default.
 func TestWithAccessTokenProviderGlobalHeaderPrecedence(t *testing.T) {
 	t.Run("base client sends the configured global default", func(t *testing.T) {
 		server, recorder := newRecordingServer(t)
@@ -412,11 +404,10 @@ func TestWithAccessTokenProviderGlobalHeaderPrecedence(t *testing.T) {
 	})
 }
 
-// TestWithAccessTokenProviderConcurrentDerivedClients is the race-aware
-// immutability proof: from one base client, many goroutines derive unique
-// per-user clients and assert their own token round-trips, while others use the
-// base client concurrently and assert no Authorization is ever attached. Run
-// under -race, any shared-state mutation fails the test.
+// TestWithAccessTokenProviderConcurrentDerivedClients is the race-aware immutability proof: from
+// one base client, many goroutines derive unique per-user clients and assert their own token
+// round-trips, while others use the base client concurrently and assert no Authorization is ever
+// attached. Run under -race, any shared-state mutation fails the test.
 func TestWithAccessTokenProviderConcurrentDerivedClients(t *testing.T) {
 	server := newEchoAuthorizationServer(t)
 	base := newClient(t, server.URL)

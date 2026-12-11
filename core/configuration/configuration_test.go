@@ -31,14 +31,13 @@ func TestNewValidation(t *testing.T) {
 	}
 }
 
-// TestNewSwappedURLAndKey pins the error New returns when a caller passes
-// the project URL and the secret key the wrong way round. New rejects the
-// key it received as the project URL with an error whose text never quotes
-// the key, so a program that logs the error keeps the key out of its log.
+// TestNewSwappedURLAndKey pins the error New returns when a caller passes the project URL and the
+// secret key the wrong way round. New rejects the key it received as the project URL with an error
+// whose text never quotes the key, so a program that logs the error keeps the key out of its log.
 // That holds in both of the ways New can reject it:
 //   - the key fails the check for an absolute http or https URL
-//   - the key fails to parse, as it does when it ends in the newline that a
-//     key read from a file can keep
+//   - the key fails to parse, as it does when it ends in the newline that a key read from a file
+//     can keep
 func TestNewSwappedURLAndKey(t *testing.T) {
 	const key = "sb_secret_..."
 	tests := []struct {

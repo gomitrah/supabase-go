@@ -10,13 +10,13 @@ import (
 )
 
 const (
-	// autoRefreshLead is how long before the access token expires that
-	// [Session.AutoRefresh] renews it.
+	// autoRefreshLead is how long before the access token expires that [Session.AutoRefresh] renews
+	// it.
 	autoRefreshLead = 90 * time.Second
 
-	// autoRefreshRetryWait is how long [Session.AutoRefresh] waits before
-	// trying again when a refresh fails for a reason other than the server
-	// rejecting the refresh token, such as a network error or an outage.
+	// autoRefreshRetryWait is how long [Session.AutoRefresh] waits before trying again when a
+	// refresh fails for a reason other than the server rejecting the refresh token, such as a
+	// network error or an outage.
 	autoRefreshRetryWait = 30 * time.Second
 )
 
@@ -27,30 +27,28 @@ const (
 //	group, groupContext := errgroup.WithContext(ctx)
 //	group.Go(func() error { return session.AutoRefresh(groupContext) })
 //
-// It renews the access token ninety seconds before it expires. A token that
-// lives less than ninety seconds is renewed halfway to its expiry instead.
+// It renews the access token ninety seconds before it expires. A token that lives less than ninety
+// seconds is renewed halfway to its expiry instead.
 //
 // When a refresh fails:
-//   - If the server rejected the refresh token, the session stays usable
-//     until thirty seconds before the access token expires, then ends.
-//   - Otherwise, once the retries [Session] describes are spent, AutoRefresh
-//     tries again every thirty seconds, even after the access token has
-//     expired, because the refresh token is still valid.
+//   - If the server rejected the refresh token, the session stays usable until thirty seconds
+//     before the access token expires, then ends.
+//   - Otherwise, once the retries [Session] describes are spent, AutoRefresh tries again every
+//     thirty seconds, even after the access token has expired, because the refresh token is still
+//     valid.
 //
 // AutoRefresh returns:
 //   - nil when ctx is done or [Session.SignOut] has ended the session.
-//   - [ErrSessionExpired], wrapping the server's rejection, when the session
-//     ended because the server rejected its refresh token.
-//   - [ErrSessionNotCleared], wrapping the store's error and joined with
-//     either of the above, when its refresh ended the session and the store
-//     could not be cleared.
-//   - [ErrSessionNotSaved], wrapping the store's error, when the store could
-//     not save a renewed session, even when ctx ended during the write. The
-//     session stays live, so a later call to AutoRefresh resumes.
+//   - [ErrSessionExpired], wrapping the server's rejection, when the session ended because the
+//     server rejected its refresh token.
+//   - [ErrSessionNotCleared], wrapping the store's error and joined with either of the above, when
+//     its refresh ended the session and the store could not be cleared.
+//   - [ErrSessionNotSaved], wrapping the store's error, when the store could not save a renewed
+//     session, even when ctx ended during the write. The session stays live, so a later call to
+//     AutoRefresh resumes.
 //
-// Every caller shares the session's one in-flight refresh, so a second
-// AutoRefresh on the same session joins the first rather than refreshing
-// twice.
+// Every caller shares the session's one in-flight refresh, so a second AutoRefresh on the same
+// session joins the first rather than refreshing twice.
 func (s *Session) AutoRefresh(ctx context.Context) error {
 	if s.inner == nil {
 		return nil
@@ -91,9 +89,8 @@ func (s *Session) AutoRefresh(ctx context.Context) error {
 	}
 }
 
-// autoRefreshWake is the instant [Session.AutoRefresh] refreshes a token
-// that expires at expiresAt: ninety seconds before, or halfway to expiry when
-// less than ninety seconds remain.
+// autoRefreshWake is the instant [Session.AutoRefresh] refreshes a token that expires at expiresAt:
+// ninety seconds before, or halfway to expiry when less than ninety seconds remain.
 func (s *Session) autoRefreshWake(expiresAt time.Time) time.Time {
 	now := s.client.now()
 	if wake := expiresAt.Add(-autoRefreshLead); wake.After(now) {
@@ -102,9 +99,8 @@ func (s *Session) autoRefreshWake(expiresAt time.Time) time.Time {
 	return now.Add(expiresAt.Sub(now) / 2)
 }
 
-// autoRefreshEnded is what [Session.AutoRefresh] returns for the ended
-// session: [ErrSessionExpired] wrapping the rejection when it expired, nil
-// when it was signed out.
+// autoRefreshEnded is what [Session.AutoRefresh] returns for the ended session: [ErrSessionExpired]
+// wrapping the rejection when it expired, nil when it was signed out.
 func (s *Session) autoRefreshEnded() error {
 	err := sessionError(s.inner.Ended())
 	if errors.Is(err, ErrSessionExpired) {
@@ -113,8 +109,8 @@ func (s *Session) autoRefreshEnded() error {
 	return nil
 }
 
-// waitUntil pauses until deadline, or until the session ends, and reports
-// true, or reports false when ctx ends first.
+// waitUntil pauses until deadline, or until the session ends, and reports true, or reports false
+// when ctx ends first.
 func (s *Session) waitUntil(ctx context.Context, deadline time.Time) bool {
 	timer := time.NewTimer(deadline.Sub(s.client.now()))
 	defer timer.Stop()

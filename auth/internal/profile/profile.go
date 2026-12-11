@@ -1,8 +1,7 @@
-// Package profile owns the Auth server's user resource: [Parse] decodes the
-// server's user JSON and the opaque [User] and [Identity] values hold the
-// result, readable only through accessors so no code outside this package can
-// express a mutation of their contents. The defensive copies live here, next
-// to the state they protect.
+// Package profile owns the Auth server's user resource: [Parse] decodes the server's user JSON and
+// the opaque [User] and [Identity] values hold the result, readable only through accessors so no
+// code outside this package can express a mutation of their contents. The defensive copies live
+// here, next to the state they protect.
 package profile
 
 import (
@@ -14,9 +13,8 @@ import (
 	"github.com/supabase/supabase-go/auth/internal/factor"
 )
 
-// User is the opaque state of one user profile.
-// Timestamp accessors return the zero [time.Time] when the server supplied no
-// value.
+// User is the opaque state of one user profile. Timestamp accessors return the zero [time.Time]
+// when the server supplied no value.
 type User struct {
 	id                     string
 	audience               string
@@ -55,8 +53,7 @@ func (u User) Audience() string { return u.audience }
 // Role returns the user's Postgres role.
 func (u User) Role() string { return u.role }
 
-// Email returns the user's email address, or the empty string when none is
-// set.
+// Email returns the user's email address, or the empty string when none is set.
 func (u User) Email() string { return u.email }
 
 // EmailConfirmedAt returns when the user's email was confirmed.
@@ -74,12 +71,10 @@ func (u User) ConfirmedAt() time.Time { return u.confirmedAt }
 // InvitedAt returns when the user was last sent an invitation.
 func (u User) InvitedAt() time.Time { return u.invitedAt }
 
-// ConfirmationSentAt returns when the last signup or invitation confirmation
-// email was sent.
+// ConfirmationSentAt returns when the last signup or invitation confirmation email was sent.
 func (u User) ConfirmationSentAt() time.Time { return u.confirmationSentAt }
 
-// RecoverySentAt returns when the last password recovery or magic link email
-// was sent.
+// RecoverySentAt returns when the last password recovery or magic link email was sent.
 func (u User) RecoverySentAt() time.Time { return u.recoverySentAt }
 
 // NewEmail returns the address a pending email change moves the user to.
@@ -91,12 +86,10 @@ func (u User) EmailChangeSentAt() time.Time { return u.emailChangeSentAt }
 // NewPhone returns the number a pending phone change moves the user to.
 func (u User) NewPhone() string { return u.newPhone }
 
-// PhoneChangeSentAt returns when the last phone change confirmation message
-// was sent.
+// PhoneChangeSentAt returns when the last phone change confirmation message was sent.
 func (u User) PhoneChangeSentAt() time.Time { return u.phoneChangeSentAt }
 
-// ReauthenticationSentAt returns when the last reauthentication one-time
-// password was sent.
+// ReauthenticationSentAt returns when the last reauthentication one-time password was sent.
 func (u User) ReauthenticationSentAt() time.Time { return u.reauthenticationSentAt }
 
 // LastSignInAt returns when the user most recently signed in.
@@ -108,24 +101,22 @@ func (u User) CreatedAt() time.Time { return u.createdAt }
 // UpdatedAt returns when the user was last updated.
 func (u User) UpdatedAt() time.Time { return u.updatedAt }
 
-// BannedUntil returns the instant a ban on the user lifts, or the zero time
-// when the user is not banned.
+// BannedUntil returns the instant a ban on the user lifts, or the zero time when the user is not
+// banned.
 func (u User) BannedUntil() time.Time { return u.bannedUntil }
 
-// DeletedAt returns when the user was soft-deleted, or the zero time when the
-// user is not deleted.
+// DeletedAt returns when the user was soft-deleted, or the zero time when the user is not deleted.
 func (u User) DeletedAt() time.Time { return u.deletedAt }
 
 // IsAnonymous reports whether the user is anonymous rather than signed in.
 func (u User) IsAnonymous() bool { return u.isAnonymous }
 
-// AppMetadata returns a copy of the application-controlled metadata. The clone
-// is shallow: nested maps and slices are shared references, a deliberate
-// shallowness the public surface documents.
+// AppMetadata returns a copy of the application-controlled metadata. The clone is shallow: nested
+// maps and slices are shared references, a deliberate shallowness the public surface documents.
 func (u User) AppMetadata() map[string]any { return maps.Clone(u.appMetadata) }
 
-// UserMetadata returns a copy of the user-controlled metadata. The clone is
-// shallow, as for [User.AppMetadata].
+// UserMetadata returns a copy of the user-controlled metadata. The clone is shallow, as for
+// [User.AppMetadata].
 func (u User) UserMetadata() map[string]any { return maps.Clone(u.userMetadata) }
 
 // Identities returns a copy of the user's linked sign-in identities.
@@ -159,27 +150,25 @@ func (i Identity) UserID() string { return i.userID }
 // Provider returns the identity's provider.
 func (i Identity) Provider() string { return i.provider }
 
-// IdentityData returns a copy of the profile data the provider supplied. The
-// clone is shallow, as for [User.AppMetadata].
+// IdentityData returns a copy of the profile data the provider supplied. The clone is shallow, as
+// for [User.AppMetadata].
 func (i Identity) IdentityData() map[string]any { return maps.Clone(i.identityData) }
 
-// Email returns the email address carried in the identity's provider data,
-// or the empty string when the provider reported none.
+// Email returns the email address carried in the identity's provider data, or the empty string when
+// the provider reported none.
 func (i Identity) Email() string { return i.email }
 
 // CreatedAt returns when the identity was linked.
 func (i Identity) CreatedAt() time.Time { return i.createdAt }
 
-// LastSignInAt returns when the user most recently signed in through this
-// identity.
+// LastSignInAt returns when the user most recently signed in through this identity.
 func (i Identity) LastSignInAt() time.Time { return i.lastSignInAt }
 
 // UpdatedAt returns when the identity was last updated.
 func (i Identity) UpdatedAt() time.Time { return i.updatedAt }
 
-// userWire is the JSON shape of the Auth server's user resource. Optional
-// timestamps are pointers so an absent field stays the zero time rather than
-// the Unix epoch.
+// userWire is the JSON shape of the Auth server's user resource. Optional timestamps are pointers
+// so an absent field stays the zero time rather than the Unix epoch.
 type userWire struct {
 	ID                     string          `json:"id"`
 	Audience               string          `json:"aud"`
@@ -222,9 +211,8 @@ type identityWire struct {
 	UpdatedAt    *time.Time     `json:"updated_at"`
 }
 
-// Parse decodes the Auth server's user JSON into a [User], returning the
-// decode error verbatim when the body is not a user object; the caller owns
-// the consumer-facing wrapping.
+// Parse decodes the Auth server's user JSON into a [User], returning the decode error verbatim when
+// the body is not a user object; the caller owns the consumer-facing wrapping.
 func Parse(body []byte) (User, error) {
 	var wire userWire
 	if err := json.Unmarshal(body, &wire); err != nil {
@@ -280,8 +268,8 @@ func Parse(body []byte) (User, error) {
 	return user, nil
 }
 
-// timeOrZero dereferences an optional wire timestamp, yielding the zero time
-// when the field was absent.
+// timeOrZero dereferences an optional wire timestamp, yielding the zero time when the field was
+// absent.
 func timeOrZero(value *time.Time) time.Time {
 	if value == nil {
 		return time.Time{}

@@ -1,9 +1,8 @@
-// Package customprovider owns the Auth server's custom OAuth and OIDC
-// provider resource: [Parse] and [ParseList] decode the server's provider
-// JSON and the opaque [CustomProvider] holds the result, readable only
-// through accessors so no code outside this package can express a mutation of
-// its contents. [Definition] is the resource's creation request, accumulated
-// by the public builder and marshaled once at send time.
+// Package customprovider owns the Auth server's custom OAuth and OIDC provider resource: [Parse]
+// and [ParseList] decode the server's provider JSON and the opaque [CustomProvider] holds the
+// result, readable only through accessors so no code outside this package can express a mutation of
+// its contents. [Definition] is the resource's creation request, accumulated by the public builder
+// and marshaled once at send time.
 package customprovider
 
 import (
@@ -13,9 +12,9 @@ import (
 	"time"
 )
 
-// CustomProvider is the opaque state of one custom OAuth or OIDC provider.
-// Timestamp accessors return the zero [time.Time] when the server supplied no
-// value, and accessors for the other type's fields return zero values.
+// CustomProvider is the opaque state of one custom OAuth or OIDC provider. Timestamp accessors
+// return the zero [time.Time] when the server supplied no value, and accessors for the other type's
+// fields return zero values.
 type CustomProvider struct {
 	id                    string
 	providerType          string
@@ -57,34 +56,33 @@ func (p CustomProvider) Name() string { return p.name }
 // ClientID returns the OAuth client id registered with the provider.
 func (p CustomProvider) ClientID() string { return p.clientID }
 
-// AcceptableClientIDs returns a copy of the additional client ids accepted in
-// tokens, or nil when there are none.
+// AcceptableClientIDs returns a copy of the additional client ids accepted in tokens, or nil when
+// there are none.
 func (p CustomProvider) AcceptableClientIDs() []string {
 	return slices.Clone(p.acceptableClientIDs)
 }
 
-// Scopes returns a copy of the scopes requested at authorization, or nil when
-// there are none.
+// Scopes returns a copy of the scopes requested at authorization, or nil when there are none.
 func (p CustomProvider) Scopes() []string { return slices.Clone(p.scopes) }
 
 // PKCEEnabled reports whether the provider uses PKCE.
 func (p CustomProvider) PKCEEnabled() bool { return p.pkceEnabled }
 
-// AttributeMapping returns a copy of the claim-to-attribute mapping, or nil
-// when there is none. The clone is shallow: nested values are shared
-// references, a deliberate shallowness the public surface documents.
+// AttributeMapping returns a copy of the claim-to-attribute mapping, or nil when there is none. The
+// clone is shallow: nested values are shared references, a deliberate shallowness the public
+// surface documents.
 func (p CustomProvider) AttributeMapping() map[string]any {
 	return maps.Clone(p.attributeMapping)
 }
 
-// CustomClaimsAllowlist returns a copy of the claim keys copied verbatim into
-// custom claims, or nil when there are none.
+// CustomClaimsAllowlist returns a copy of the claim keys copied verbatim into custom claims, or nil
+// when there are none.
 func (p CustomProvider) CustomClaimsAllowlist() []string {
 	return slices.Clone(p.customClaimsAllowlist)
 }
 
-// AuthorizationParams returns a copy of the extra authorization request
-// parameters, or nil when there are none.
+// AuthorizationParams returns a copy of the extra authorization request parameters, or nil when
+// there are none.
 func (p CustomProvider) AuthorizationParams() map[string]string {
 	return maps.Clone(p.authorizationParams)
 }
@@ -95,20 +93,18 @@ func (p CustomProvider) Enabled() bool { return p.enabled }
 // EmailOptional reports whether users may sign in without an email claim.
 func (p CustomProvider) EmailOptional() bool { return p.emailOptional }
 
-// Issuer returns an OIDC provider's issuer URL, or the empty string on an
-// OAuth 2.0 provider.
+// Issuer returns an OIDC provider's issuer URL, or the empty string on an OAuth 2.0 provider.
 func (p CustomProvider) Issuer() string { return p.issuer }
 
-// DiscoveryURL returns an OIDC provider's explicit discovery document URL, or
-// the empty string when the issuer's well-known location serves it.
+// DiscoveryURL returns an OIDC provider's explicit discovery document URL, or the empty string when
+// the issuer's well-known location serves it.
 func (p CustomProvider) DiscoveryURL() string { return p.discoveryURL }
 
-// SkipNonceCheck reports whether an OIDC provider skips ID token nonce
-// verification.
+// SkipNonceCheck reports whether an OIDC provider skips ID token nonce verification.
 func (p CustomProvider) SkipNonceCheck() bool { return p.skipNonceCheck }
 
-// DiscoveryDocument returns the OIDC discovery document the server fetched
-// and cached, reporting false when the provider has none.
+// DiscoveryDocument returns the OIDC discovery document the server fetched and cached, reporting
+// false when the provider has none.
 func (p CustomProvider) DiscoveryDocument() (DiscoveryDocument, bool) {
 	if p.discoveryDocument == nil {
 		return DiscoveryDocument{}, false
@@ -116,20 +112,18 @@ func (p CustomProvider) DiscoveryDocument() (DiscoveryDocument, bool) {
 	return *p.discoveryDocument, true
 }
 
-// AuthorizationURL returns an OAuth 2.0 provider's authorization endpoint, or
-// the empty string on an OIDC provider.
+// AuthorizationURL returns an OAuth 2.0 provider's authorization endpoint, or the empty string on
+// an OIDC provider.
 func (p CustomProvider) AuthorizationURL() string { return p.authorizationURL }
 
-// TokenURL returns an OAuth 2.0 provider's token endpoint, or the empty
-// string on an OIDC provider.
+// TokenURL returns an OAuth 2.0 provider's token endpoint, or the empty string on an OIDC provider.
 func (p CustomProvider) TokenURL() string { return p.tokenURL }
 
-// UserinfoURL returns an OAuth 2.0 provider's userinfo endpoint, or the empty
-// string on an OIDC provider.
+// UserinfoURL returns an OAuth 2.0 provider's userinfo endpoint, or the empty string on an OIDC
+// provider.
 func (p CustomProvider) UserinfoURL() string { return p.userinfoURL }
 
-// JWKSURI returns an OAuth 2.0 provider's JWKS endpoint, or the empty string
-// when it has none.
+// JWKSURI returns an OAuth 2.0 provider's JWKS endpoint, or the empty string when it has none.
 func (p CustomProvider) JWKSURI() string { return p.jwksURI }
 
 // CreatedAt returns when the provider was registered.
@@ -138,8 +132,8 @@ func (p CustomProvider) CreatedAt() time.Time { return p.createdAt }
 // UpdatedAt returns when the provider was last changed.
 func (p CustomProvider) UpdatedAt() time.Time { return p.updatedAt }
 
-// DiscoveryDocument is the OIDC discovery document the Auth server fetched
-// from a provider's issuer and stored alongside the provider.
+// DiscoveryDocument is the OIDC discovery document the Auth server fetched from a provider's issuer
+// and stored alongside the provider.
 type DiscoveryDocument struct {
 	issuer                 string
 	authorizationEndpoint  string
@@ -161,39 +155,37 @@ func (d DiscoveryDocument) AuthorizationEndpoint() string { return d.authorizati
 // TokenEndpoint returns the discovered token endpoint.
 func (d DiscoveryDocument) TokenEndpoint() string { return d.tokenEndpoint }
 
-// UserinfoEndpoint returns the discovered userinfo endpoint, or the empty
-// string when the document declares none.
+// UserinfoEndpoint returns the discovered userinfo endpoint, or the empty string when the document
+// declares none.
 func (d DiscoveryDocument) UserinfoEndpoint() string { return d.userinfoEndpoint }
 
 // JWKSURI returns the discovered JWKS endpoint.
 func (d DiscoveryDocument) JWKSURI() string { return d.jwksURI }
 
-// ScopesSupported returns a copy of the scopes the document declares, or nil
-// when it declares none.
+// ScopesSupported returns a copy of the scopes the document declares, or nil when it declares none.
 func (d DiscoveryDocument) ScopesSupported() []string { return slices.Clone(d.scopesSupported) }
 
-// ResponseTypesSupported returns a copy of the response types the document
-// declares, or nil when it declares none.
+// ResponseTypesSupported returns a copy of the response types the document declares, or nil when it
+// declares none.
 func (d DiscoveryDocument) ResponseTypesSupported() []string {
 	return slices.Clone(d.responseTypesSupported)
 }
 
-// GrantTypesSupported returns a copy of the grant types the document
-// declares, or nil when it declares none.
+// GrantTypesSupported returns a copy of the grant types the document declares, or nil when it
+// declares none.
 func (d DiscoveryDocument) GrantTypesSupported() []string {
 	return slices.Clone(d.grantTypesSupported)
 }
 
-// SubjectTypesSupported returns a copy of the subject types the document
-// declares, or nil when it declares none.
+// SubjectTypesSupported returns a copy of the subject types the document declares, or nil when it
+// declares none.
 func (d DiscoveryDocument) SubjectTypesSupported() []string {
 	return slices.Clone(d.subjectTypesSupported)
 }
 
-// providerWire is the JSON shape of the Auth server's custom provider
-// resource. The server never serves the client secret. Optional timestamps
-// are pointers so an absent field stays the zero time rather than the Unix
-// epoch.
+// providerWire is the JSON shape of the Auth server's custom provider resource. The server never
+// serves the client secret. Optional timestamps are pointers so an absent field stays the zero time
+// rather than the Unix epoch.
 type providerWire struct {
 	ID                    string            `json:"id"`
 	ProviderType          string            `json:"provider_type"`
@@ -233,9 +225,8 @@ type discoveryWire struct {
 	SubjectTypesSupported  []string `json:"subject_types_supported"`
 }
 
-// Parse decodes the Auth server's provider JSON into a [CustomProvider],
-// returning the decode error verbatim when the body is not a provider object;
-// the caller owns the consumer-facing wrapping.
+// Parse decodes the Auth server's provider JSON into a [CustomProvider], returning the decode error
+// verbatim when the body is not a provider object; the caller owns the consumer-facing wrapping.
 func Parse(body []byte) (CustomProvider, error) {
 	var wire providerWire
 	if err := json.Unmarshal(body, &wire); err != nil {
@@ -244,8 +235,8 @@ func Parse(body []byte) (CustomProvider, error) {
 	return fromWire(wire), nil
 }
 
-// ParseList decodes the Auth server's provider listing, whose wire shape
-// wraps the providers in an envelope object.
+// ParseList decodes the Auth server's provider listing, whose wire shape wraps the providers in an
+// envelope object.
 func ParseList(body []byte) ([]CustomProvider, error) {
 	var envelope struct {
 		Providers []providerWire `json:"providers"`
@@ -302,8 +293,8 @@ func fromWire(wire providerWire) CustomProvider {
 	return provider
 }
 
-// timeOrZero dereferences an optional wire timestamp, yielding the zero time
-// when the field was absent.
+// timeOrZero dereferences an optional wire timestamp, yielding the zero time when the field was
+// absent.
 func timeOrZero(value *time.Time) time.Time {
 	if value == nil {
 		return time.Time{}

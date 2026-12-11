@@ -13,10 +13,10 @@ import (
 
 // cSpell:ignore ilike imatch phfts plfts wfts
 
-// TestRPCRowsSendsPost pins the rows-shape wire form from both execution sides:
-// through Execute a POST to rpc/<function> carries the arguments as one JSON
-// object under the JSON media type with no Prefer header, and through Collect
-// the same call additionally carries the execution-injected return=representation.
+// TestRPCRowsSendsPost pins the rows-shape wire form from both execution sides: through Execute a
+// POST to rpc/<function> carries the arguments as one JSON object under the JSON media type with no
+// Prefer header, and through Collect the same call additionally carries the execution-injected
+// return=representation.
 func TestRPCRowsSendsPost(t *testing.T) {
 	t.Run("through Execute carries no Prefer", func(t *testing.T) {
 		server, record := captureServer(t, http.StatusOK, "")
@@ -63,10 +63,9 @@ func TestRPCRowsSendsPost(t *testing.T) {
 	})
 }
 
-// TestRPCRowsReadOnlySendsGet pins the read-only rows form: ReadOnly turns the
-// call into a GET whose arguments travel in the query string - a string bare
-// and a number verbatim - with no body, no JSON media type and no Prefer
-// header.
+// TestRPCRowsReadOnlySendsGet pins the read-only rows form: ReadOnly turns the call into a GET
+// whose arguments travel in the query string - a string bare and a number verbatim - with no body,
+// no JSON media type and no Prefer header.
 func TestRPCRowsReadOnlySendsGet(t *testing.T) {
 	server, record := captureServer(t, http.StatusOK, "[]")
 
@@ -106,11 +105,10 @@ func TestRPCRowsReadOnlySendsGet(t *testing.T) {
 	}
 }
 
-// TestRPCReadOnlyRequestByArgument pins the request a read-only call sends for
-// each kind of argument: its method, its query string and its body. The call
-// is a GET whose arguments travel in the query string, unless one of them
-// cannot reach the function from there. Then it is a POST, with every argument
-// in the JSON body.
+// TestRPCReadOnlyRequestByArgument pins the request a read-only call sends for each kind of
+// argument: its method, its query string and its body. The call is a GET whose arguments travel in
+// the query string, unless one of them cannot reach the function from there. Then it is a POST,
+// with every argument in the JSON body.
 func TestRPCReadOnlyRequestByArgument(t *testing.T) {
 	type requestCase struct {
 		name      string
@@ -177,10 +175,10 @@ func TestRPCReadOnlyRequestByArgument(t *testing.T) {
 	}
 }
 
-// TestRPCReadOnlyNullArgumentHeaders pins the headers of a read-only call that
-// holds a null argument, sent through Collect by a client with a schema set.
-// The call is a POST, so it names the schema on Content-Profile and carries
-// the JSON media type and the Prefer header of a call without ReadOnly.
+// TestRPCReadOnlyNullArgumentHeaders pins the headers of a read-only call that holds a null
+// argument, sent through Collect by a client with a schema set. The call is a POST, so it names the
+// schema on Content-Profile and carries the JSON media type and the Prefer header of a call without
+// ReadOnly.
 func TestRPCReadOnlyNullArgumentHeaders(t *testing.T) {
 	server, record := captureServer(t, http.StatusOK, "[]")
 
@@ -206,9 +204,9 @@ func TestRPCReadOnlyNullArgumentHeaders(t *testing.T) {
 	}
 }
 
-// TestRPCValueDecodesWholeBody pins the value shape through CollectRaw in both
-// transports: a synthesized bare 3 decodes whole into an int, with no row-array
-// unwrapping, whether the call is a POST or its read-only GET.
+// TestRPCValueDecodesWholeBody pins the value shape through CollectRaw in both transports: a
+// synthesized bare 3 decodes whole into an int, with no row-array unwrapping, whether the call is a
+// POST or its read-only GET.
 func TestRPCValueDecodesWholeBody(t *testing.T) {
 	testCases := []struct {
 		name string
@@ -241,10 +239,9 @@ func TestRPCValueDecodesWholeBody(t *testing.T) {
 	}
 }
 
-// TestCollectRawDecodesTableQueryWholeArray pins that CollectRaw is not scoped
-// to functions: a table read's array body decodes wholesale into a slice
-// through an ordinary From builder, whose type parameter names the whole-body
-// target the array decodes into.
+// TestCollectRawDecodesTableQueryWholeArray pins that CollectRaw is not scoped to functions: a
+// table read's array body decodes wholesale into a slice through an ordinary From builder, whose
+// type parameter names the whole-body target the array decodes into.
 func TestCollectRawDecodesTableQueryWholeArray(t *testing.T) {
 	server, _ := captureServer(t, http.StatusOK, `[{"id":1,"name":"violin"},{"id":2,"name":"flute"}]`)
 
@@ -262,9 +259,8 @@ func TestCollectRawDecodesTableQueryWholeArray(t *testing.T) {
 	}
 }
 
-// TestRPCVoidExecutes pins the void call: Execute sends a POST to rpc/<function>
-// carrying the empty-object body, decodes nothing and reports the response
-// metadata, with no Prefer header.
+// TestRPCVoidExecutes pins the void call: Execute sends a POST to rpc/<function> carrying the
+// empty-object body, decodes nothing and reports the response metadata, with no Prefer header.
 func TestRPCVoidExecutes(t *testing.T) {
 	server, record := captureServer(t, http.StatusNoContent, "")
 
@@ -293,9 +289,9 @@ func TestRPCVoidExecutes(t *testing.T) {
 	}
 }
 
-// TestRPCNoArguments pins the never-filler contract: omitting Arguments sends
-// the empty object under the POST forms and a bare query under ReadOnly, so the
-// function runs on its parameter defaults either way.
+// TestRPCNoArguments pins the never-filler contract: omitting Arguments sends the empty object
+// under the POST forms and a bare query under ReadOnly, so the function runs on its parameter
+// defaults either way.
 func TestRPCNoArguments(t *testing.T) {
 	t.Run("POST form sends an empty object", func(t *testing.T) {
 		server, record := captureServer(t, http.StatusOK, "[]")
@@ -333,8 +329,8 @@ func TestRPCNoArguments(t *testing.T) {
 	})
 }
 
-// TestRPCArgumentsReplace pins replace-on-write on both entries: a later
-// Arguments supersedes an earlier one, so only the final object travels.
+// TestRPCArgumentsReplace pins replace-on-write on both entries: a later Arguments supersedes an
+// earlier one, so only the final object travels.
 func TestRPCArgumentsReplace(t *testing.T) {
 	t.Run("on the generic entry", func(t *testing.T) {
 		server, record := captureServer(t, http.StatusOK, "[]")
@@ -376,9 +372,9 @@ func TestRPCArgumentsReplace(t *testing.T) {
 	})
 }
 
-// TestRPCReadOnlyArgumentsMustBeObject pins the read-only argument contract: an
-// array (or any non-object) cannot become named query parameters, so the call
-// parks a deferred error that surfaces at the executing function with no I/O.
+// TestRPCReadOnlyArgumentsMustBeObject pins the read-only argument contract: an array (or any
+// non-object) cannot become named query parameters, so the call parks a deferred error that
+// surfaces at the executing function with no I/O.
 func TestRPCReadOnlyArgumentsMustBeObject(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
 		t.Error("no HTTP request should be made when read-only arguments are not an object")
@@ -398,9 +394,8 @@ func TestRPCReadOnlyArgumentsMustBeObject(t *testing.T) {
 	}
 }
 
-// TestRPCFunctionNameIsEscaped pins that a function name travels as one escaped
-// path segment, so a name carrying URL structure names the function literally
-// rather than steering the request.
+// TestRPCFunctionNameIsEscaped pins that a function name travels as one escaped path segment, so a
+// name carrying URL structure names the function literally rather than steering the request.
 func TestRPCFunctionNameIsEscaped(t *testing.T) {
 	server, record := captureServer(t, http.StatusNoContent, "")
 
@@ -417,9 +412,9 @@ func TestRPCFunctionNameIsEscaped(t *testing.T) {
 	}
 }
 
-// TestRPCEmptyFunctionName pins that an empty function name fails with
-// ErrMissingFunction before any I/O, distinct from the empty-table sentinel,
-// through each executing function that reaches an RPC call.
+// TestRPCEmptyFunctionName pins that an empty function name fails with ErrMissingFunction before
+// any I/O, distinct from the empty-table sentinel, through each executing function that reaches an
+// RPC call.
 func TestRPCEmptyFunctionName(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
 		t.Error("no HTTP request should be made for an empty function name")

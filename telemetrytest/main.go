@@ -1,11 +1,9 @@
-// Command telemetrytest asserts the X-Client-Info header each SDK entry point
-// sends when the SDK is consumed from outside its own repository. The
-// TELEMETRY_TEST_MODE environment variable selects the expectation:
-// "replaced-dependencies" asserts the fabricated versions go.mod requires,
-// proving they were resolved from the running binary's build-information
-// dependency records, while "no-module-information" asserts the 0.0.0
-// fallback of a binary that carries no module records, as GOPATH-mode builds
-// produce. The program exits non-zero when any assertion fails.
+// Command telemetrytest asserts the X-Client-Info header each SDK entry point sends when the SDK is
+// consumed from outside its own repository. The TELEMETRY_TEST_MODE environment variable selects
+// the expectation: "replaced-dependencies" asserts the fabricated versions go.mod requires, proving
+// they were resolved from the running binary's build-information dependency records, while
+// "no-module-information" asserts the 0.0.0 fallback of a binary that carries no module records, as
+// GOPATH-mode builds produce. The program exits non-zero when any assertion fails.
 package main
 
 import (
@@ -21,8 +19,8 @@ import (
 	"github.com/supabase/supabase-go/postgrest"
 )
 
-// requiredRootVersion and requiredPostgrestVersion mirror the require
-// directives in go.mod, stripped of their "v" prefix.
+// requiredRootVersion and requiredPostgrestVersion mirror the require directives in go.mod,
+// stripped of their "v" prefix.
 const (
 	requiredRootVersion      = "1.999.1-fabricated"
 	requiredPostgrestVersion = "1.999.2-fabricated"
@@ -78,8 +76,8 @@ func main() {
 	}
 }
 
-// expectedVersions returns the versions the TELEMETRY_TEST_MODE environment
-// variable demands of the header values, panicking on an unknown mode.
+// expectedVersions returns the versions the TELEMETRY_TEST_MODE environment variable demands of the
+// header values, panicking on an unknown mode.
 func expectedVersions() (rootVersion, postgrestVersion string) {
 	mode := os.Getenv("TELEMETRY_TEST_MODE")
 	switch mode {
@@ -92,9 +90,8 @@ func expectedVersions() (rootVersion, postgrestVersion string) {
 	}
 }
 
-// observedClientInformationHeader serves one local HTTP endpoint, lets
-// exercise drive a client at it and returns the X-Client-Info header value
-// received.
+// observedClientInformationHeader serves one local HTTP endpoint, lets exercise drive a client at
+// it and returns the X-Client-Info header value received.
 func observedClientInformationHeader(exercise func(baseURL string) error) (string, error) {
 	var observed string
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {

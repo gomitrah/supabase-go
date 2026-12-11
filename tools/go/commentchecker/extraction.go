@@ -15,8 +15,8 @@ import (
 	"golang.org/x/mod/modfile"
 )
 
-// urlOccurrence is one appearance of a URL in a comment, addressed by the
-// file path and line number where the URL's text sits.
+// urlOccurrence is one appearance of a URL in a comment, addressed by the file path and line number
+// where the URL's text sits.
 type urlOccurrence struct {
 	url  string
 	file string
@@ -34,12 +34,11 @@ func compareOccurrences(left, right urlOccurrence) int {
 	return strings.Compare(left.url, right.url)
 }
 
-// publicSourceFiles returns, in lexical walk order, the Go files under
-// moduleDirectory that carry the module's public API surface: every .go file
-// except test files, files under internal or testdata directories, files
-// under directories whose name starts with "." or "_", files belonging to
-// nested modules (directories below the root holding their own go.mod) and
-// files under directories the module's go.mod ignore directive names.
+// publicSourceFiles returns, in lexical walk order, the Go files under moduleDirectory that carry
+// the module's public API surface: every .go file except test files, files under internal or
+// testdata directories, files under directories whose name starts with "." or "_", files belonging
+// to nested modules (directories below the root holding their own go.mod) and files under
+// directories the module's go.mod ignore directive names.
 func publicSourceFiles(moduleDirectory string) ([]string, error) {
 	rootDirectory := filepath.Clean(moduleDirectory)
 	ignored, err := ignoredDirectories(rootDirectory)
@@ -83,13 +82,11 @@ func publicSourceFiles(moduleDirectory string) ([]string, error) {
 	return files, nil
 }
 
-// ignoredDirectories returns a predicate reporting whether a directory,
-// given by its slash-separated path relative to the module root, is one the
-// module's go.mod ignore directive excludes, by the go command's rule
-// (https://go.dev/ref/mod#go-mod-file-ignore): a path written with a
-// leading "./" names that directory at the module root, any other path
-// names every directory it occurs at, at any depth. Each covers everything
-// beneath it.
+// ignoredDirectories returns a predicate reporting whether a directory, given by its
+// slash-separated path relative to the module root, is one the module's go.mod ignore directive
+// excludes, by the go command's rule (https://go.dev/ref/mod#go-mod-file-ignore): a path written
+// with a leading "./" names that directory at the module root, any other path names every directory
+// it occurs at, at any depth. Each covers everything beneath it.
 func ignoredDirectories(moduleDirectory string) (func(relativePath string) bool, error) {
 	goModPath := filepath.Join(moduleDirectory, "go.mod")
 	data, err := os.ReadFile(goModPath)
@@ -100,8 +97,8 @@ func ignoredDirectories(moduleDirectory string) (func(relativePath string) bool,
 	if err != nil {
 		return nil, fmt.Errorf("parsing %s: %w", goModPath, err)
 	}
-	// Each pattern and candidate is framed by slashes, so a match is a whole
-	// path element sequence: "/node_modules/" never matches "/my_node_modules/".
+	// Each pattern and candidate is framed by slashes, so a match is a whole path element sequence:
+	// "/node_modules/" never matches "/my_node_modules/".
 	frame := func(p string) string {
 		return "/" + strings.Trim(filepath.ToSlash(p), "/") + "/"
 	}
@@ -129,10 +126,9 @@ func ignoredDirectories(moduleDirectory string) (func(relativePath string) bool,
 	}, nil
 }
 
-// extractURLOccurrences parses the file and returns every URL that
-// go/doc/comment recognizes in the file's comments - bare URLs in text and
-// the URLs of link definitions - each mapped to the line where its text
-// appears.
+// extractURLOccurrences parses the file and returns every URL that go/doc/comment recognizes in the
+// file's comments - bare URLs in text and the URLs of link definitions - each mapped to the line
+// where its text appears.
 func extractURLOccurrences(filePath string) ([]urlOccurrence, error) {
 	fileSet := token.NewFileSet()
 	parsedFile, err := parser.ParseFile(fileSet, filePath, nil, parser.ParseComments)
@@ -153,9 +149,9 @@ func extractURLOccurrences(filePath string) ([]urlOccurrence, error) {
 	return occurrences, nil
 }
 
-// collectBlockURLs adds to urls the target of every link in the given comment
-// blocks, recursing through list items. Code blocks carry no links, and link
-// definitions are collected separately by the caller.
+// collectBlockURLs adds to urls the target of every link in the given comment blocks, recursing
+// through list items. Code blocks carry no links, and link definitions are collected separately by
+// the caller.
 func collectBlockURLs(blocks []comment.Block, urls map[string]struct{}) {
 	for _, block := range blocks {
 		switch typedBlock := block.(type) {
@@ -171,8 +167,8 @@ func collectBlockURLs(blocks []comment.Block, urls map[string]struct{}) {
 	}
 }
 
-// collectTextURLs adds to urls the target of every link in the given text
-// spans, covering both bare URLs and links resolved from link definitions.
+// collectTextURLs adds to urls the target of every link in the given text spans, covering both bare
+// URLs and links resolved from link definitions.
 func collectTextURLs(texts []comment.Text, urls map[string]struct{}) {
 	for _, text := range texts {
 		if link, ok := text.(*comment.Link); ok {
@@ -181,11 +177,10 @@ func collectTextURLs(texts []comment.Text, urls map[string]struct{}) {
 	}
 }
 
-// locateInGroup maps each URL to every place its text appears in the comment
-// group. Longer URLs are located first and claim their text, so a URL that is
-// a prefix of another never reports the longer URL's position. A URL whose
-// text cannot be found at all is reported at the group's first line rather
-// than dropped.
+// locateInGroup maps each URL to every place its text appears in the comment group. Longer URLs are
+// located first and claim their text, so a URL that is a prefix of another never reports the longer
+// URL's position. A URL whose text cannot be found at all is reported at the group's first line
+// rather than dropped.
 func locateInGroup(fileSet *token.FileSet, group *ast.CommentGroup, urls map[string]struct{}) []urlOccurrence {
 	if len(urls) == 0 {
 		return nil
@@ -244,8 +239,7 @@ func locateInGroup(fileSet *token.FileSet, group *ast.CommentGroup, urls map[str
 	return occurrences
 }
 
-// overlapsAny reports whether the half-open range [start, end) intersects any
-// of the given ranges.
+// overlapsAny reports whether the half-open range [start, end) intersects any of the given ranges.
 func overlapsAny(ranges [][2]int, start, end int) bool {
 	for _, claimed := range ranges {
 		if start < claimed[1] && claimed[0] < end {

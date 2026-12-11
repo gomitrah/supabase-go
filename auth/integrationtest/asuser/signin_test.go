@@ -12,15 +12,14 @@ import (
 	"github.com/supabase/supabase-go/integration-testing/testkit"
 )
 
-// unregisteredPhone is a number no account on the stack holds: without an
-// SMS provider, the stack registers no phone numbers.
+// unregisteredPhone is a number no account on the stack holds: without an SMS provider, the stack
+// registers no phone numbers.
 const unregisteredPhone = "15555550100"
 
-// TestSignUpByEmail registers an address on the stack, which confirms email
-// accounts at once, and proves the answer: the user as stored, with the
-// metadata the sign-up stated, and a session whose access token verifies as
-// that user. The account then signs in by password, and the server's rulings
-// on the same address again and on a short password surface as *auth.Error.
+// TestSignUpByEmail registers an address on the stack, which confirms email accounts at once, and
+// proves the answer: the user as stored, with the metadata the sign-up stated, and a session whose
+// access token verifies as that user. The account then signs in by password, and the server's
+// rulings on the same address again and on a short password surface as *auth.Error.
 func TestSignUpByEmail(t *testing.T) {
 	client := newAuthClient(t)
 	email := testkit.UniqueEmail(t)
@@ -85,11 +84,10 @@ func TestSignUpByEmail(t *testing.T) {
 	})
 }
 
-// TestSignUpByPhone proves a registration by phone reaches the server's
-// phone route, which the stack keeps closed without an SMS provider, with
-// phone_provider_disabled. A WhatsApp channel, which needs a provider that
-// delivers over WhatsApp, is refused before that with validation_failed,
-// which proves the chosen channel reaches the wire.
+// TestSignUpByPhone proves a registration by phone reaches the server's phone route, which the
+// stack keeps closed without an SMS provider, with phone_provider_disabled. A WhatsApp channel,
+// which needs a provider that delivers over WhatsApp, is refused before that with
+// validation_failed, which proves the chosen channel reaches the wire.
 func TestSignUpByPhone(t *testing.T) {
 	client := newAuthClient(t)
 
@@ -100,11 +98,10 @@ func TestSignUpByPhone(t *testing.T) {
 	assertServerError(t, overWhatsApp, err, http.StatusBadRequest, "validation_failed")
 }
 
-// TestSignInWithOTPByEmail sends a code to a fresh address, which creates its
-// account, and proves the server's rulings around it. A second send within
-// the minimum interval between sends to one address, a second on the stack,
-// is over_email_send_rate_limit. Without user creation, an address with no
-// account is otp_disabled while an address with one is sent its code.
+// TestSignInWithOTPByEmail sends a code to a fresh address, which creates its account, and proves
+// the server's rulings around it. A second send within the minimum interval between sends to one
+// address, a second on the stack, is over_email_send_rate_limit. Without user creation, an address
+// with no account is otp_disabled while an address with one is sent its code.
 func TestSignInWithOTPByEmail(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	client := newAuthClient(t)
@@ -131,11 +128,10 @@ func TestSignInWithOTPByEmail(t *testing.T) {
 	})
 }
 
-// TestSignInWithOTPByPhone proves a send to a phone reaches the server's
-// phone route, which the stack keeps closed without an SMS provider, with
-// phone_provider_disabled. Without user creation, a number with no account
-// is refused before that with otp_disabled, which proves create_user reaches
-// the wire.
+// TestSignInWithOTPByPhone proves a send to a phone reaches the server's phone route, which the
+// stack keeps closed without an SMS provider, with phone_provider_disabled. Without user creation,
+// a number with no account is refused before that with otp_disabled, which proves create_user
+// reaches the wire.
 func TestSignInWithOTPByPhone(t *testing.T) {
 	client := newAuthClient(t)
 
@@ -146,9 +142,8 @@ func TestSignInWithOTPByPhone(t *testing.T) {
 	assertServerError(t, refused, err, http.StatusUnprocessableEntity, "otp_disabled")
 }
 
-// TestSignInWithPasswordByPhone proves a password sign-in by phone reaches
-// the server's phone route, which the stack keeps closed without an SMS
-// provider, with phone_provider_disabled.
+// TestSignInWithPasswordByPhone proves a password sign-in by phone reaches the server's phone
+// route, which the stack keeps closed without an SMS provider, with phone_provider_disabled.
 func TestSignInWithPasswordByPhone(t *testing.T) {
 	client := newAuthClient(t)
 
@@ -156,9 +151,9 @@ func TestSignInWithPasswordByPhone(t *testing.T) {
 	assertServerError(t, result, err, http.StatusUnprocessableEntity, "phone_provider_disabled")
 }
 
-// TestVerifyOTPRefusesAWrongCode proves that every route of verification
-// refuses a code that matches nothing with otp_expired: a code sent to a
-// registered address, a phone code of either kind and a token hash.
+// TestVerifyOTPRefusesAWrongCode proves that every route of verification refuses a code that
+// matches nothing with otp_expired: a code sent to a registered address, a phone code of either
+// kind and a token hash.
 func TestVerifyOTPRefusesAWrongCode(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	user := testkit.SignUpUser(t, projectURL, apiKey)

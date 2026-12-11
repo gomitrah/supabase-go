@@ -9,9 +9,9 @@ import (
 	"github.com/supabase/supabase-go/postgrest"
 )
 
-// practiceLog maps a row of the public.practice_logs table, whose Row Level
-// Security policies admit a user to only their own rows. The id is a
-// server-defaulted UUID, so omitzero leaves it out of an insert.
+// practiceLog maps a row of the public.practice_logs table, whose Row Level Security policies admit
+// a user to only their own rows. The id is a server-defaulted UUID, so omitzero leaves it out of an
+// insert.
 type practiceLog struct {
 	ID      string `json:"id,omitzero"`
 	UserID  string `json:"user_id"`
@@ -19,11 +19,10 @@ type practiceLog struct {
 	Minutes int    `json:"minutes"`
 }
 
-// TestVerifiedTokenScopesRLSQuery is the composed Alpha use case through one
-// configured root client: a backend verifies an inbound end-user token with
-// the Auth client, then issues a database call as that user, and Row Level
-// Security confines the result to the user's own rows. Standalone-module
-// coverage of the same flow lives in auth/integrationtest/asuser.
+// TestVerifiedTokenScopesRLSQuery is the composed Alpha use case through one configured root
+// client: a backend verifies an inbound end-user token with the Auth client, then issues a database
+// call as that user, and Row Level Security confines the result to the user's own rows.
+// Standalone-module coverage of the same flow lives in auth/integrationtest/asuser.
 func TestVerifiedTokenScopesRLSQuery(t *testing.T) {
 	projectURL, apiKey := testkit.Credentials(t)
 	user := testkit.SignUpUser(t, projectURL, apiKey)

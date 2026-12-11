@@ -16,9 +16,9 @@ import (
 	"github.com/supabase/supabase-go/core/configuration"
 )
 
-// transportError is a request that got no answer: the transport could not
-// carry it, or its response could not be read. It wraps the failure as the
-// caller sees it, so it renders and unwraps as that failure does.
+// transportError is a request that got no answer: the transport could not carry it, or its response
+// could not be read. It wraps the failure as the caller sees it, so it renders and unwraps as that
+// failure does.
 type transportError struct {
 	err error
 }
@@ -28,24 +28,21 @@ func (e *transportError) Error() string { return e.err.Error() }
 // Unwrap returns the failure as the caller sees it.
 func (e *transportError) Unwrap() error { return e.err }
 
-// apiVersion is the Auth API version every request states. It selects the
-// shape of the error bodies the server answers with.
+// apiVersion is the Auth API version every request states. It selects the shape of the error bodies
+// the server answers with.
 const apiVersion = "2024-01-01"
 
-// send executes one request through exchange for the calls that read no
-// response headers.
+// send executes one request through exchange for the calls that read no response headers.
 func send(ctx context.Context, httpClient configuration.HTTPClient, method string, endpoint *url.URL, payload any, bearer string) ([]byte, error) {
 	body, _, err := exchange(ctx, httpClient, method, endpoint, payload, bearer)
 	return body, err
 }
 
-// exchange executes one request to the Auth service and returns the response
-// body and headers. The request states apiVersion in the
-// X-Supabase-Api-Version header. A payload is JSON-encoded, a nil payload
-// sends no body, a non-empty bearer carries an end user's token on the
-// Authorization header in place of the configured key, and a non-2xx answer
-// is shaped into [*Error]. A request that gets no answer fails with a
-// [*transportError].
+// exchange executes one request to the Auth service and returns the response body and headers. The
+// request states apiVersion in the X-Supabase-Api-Version header. A payload is JSON-encoded, a nil
+// payload sends no body, a non-empty bearer carries an end user's token on the Authorization header
+// in place of the configured key, and a non-2xx answer is shaped into [*Error]. A request that gets
+// no answer fails with a [*transportError].
 func exchange(ctx context.Context, httpClient configuration.HTTPClient, method string, endpoint *url.URL, payload any, bearer string) ([]byte, http.Header, error) {
 	var requestBody io.Reader
 	if payload != nil {
@@ -82,15 +79,15 @@ func exchange(ctx context.Context, httpClient configuration.HTTPClient, method s
 	return responseBody, response.Header, nil
 }
 
-// readAll reads body to its end and closes it, even when a read panics. It
-// fails when the read or the close fails.
+// readAll reads body to its end and closes it, even when a read panics. It fails when the read or
+// the close fails.
 func readAll(body io.ReadCloser) (content []byte, err error) {
 	defer func() { err = errors.Join(err, body.Close()) }()
 	return io.ReadAll(body)
 }
 
-// parseRetryAfter returns the wait a Retry-After header asks for, stated in
-// whole seconds, and zero when the header is absent or in any other form.
+// parseRetryAfter returns the wait a Retry-After header asks for, stated in whole seconds, and zero
+// when the header is absent or in any other form.
 func parseRetryAfter(header http.Header) time.Duration {
 	seconds, err := strconv.Atoi(strings.TrimSpace(header.Get("Retry-After")))
 	if err != nil || seconds < 0 {

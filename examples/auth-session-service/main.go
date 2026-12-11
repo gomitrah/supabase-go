@@ -1,13 +1,10 @@
-// Command auth-session-service is a long-running service signed in as one
-// user: it signs in once with the credentials the environment holds, keeps
-// the session fresh with AutoRefresh for as long as it runs, logs every
-// session event and signs out when it stops.
+// Command auth-session-service is a long-running service signed in as one user: it signs in once
+// with the credentials the environment holds, keeps the session fresh with AutoRefresh for as long
+// as it runs, logs every session event and signs out when it stops.
 //
-// It runs against the local Supabase stack started by
-// scripts/integration-test.sh, reading SUPABASE_URL,
-// SUPABASE_PUBLISHABLE_KEY, SERVICE_EMAIL and SERVICE_PASSWORD from the
-// environment. It stops on SIGINT or SIGTERM, or once the duration its
-// optional -run-for flag gives has elapsed.
+// It runs against the local Supabase stack started by scripts/integration-test.sh, reading
+// SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SERVICE_EMAIL and SERVICE_PASSWORD from the environment.
+// It stops on SIGINT or SIGTERM, or once the duration its optional -run-for flag gives has elapsed.
 package main
 
 import (
@@ -58,9 +55,8 @@ func main() {
 	}
 }
 
-// run signs in, keeps the session fresh and verifies its token periodically
-// until ctx is done, then signs out. It returns an error when the session
-// ends on its own or any step fails.
+// run signs in, keeps the session fresh and verifies its token periodically until ctx is done, then
+// signs out. It returns an error when the session ends on its own or any step fails.
 func run(ctx context.Context, client *auth.Client, email, password string) error {
 	result, err := client.SignInWithPasswordByEmail(ctx, email, password)
 	if err != nil {
@@ -84,8 +80,8 @@ func run(ctx context.Context, client *auth.Client, email, password string) error
 	group.Go(func() error { return verifyPeriodically(groupContext, client, session) })
 	err = group.Wait()
 
-	// The loop has returned, so no refresh can land after the sign-out, which
-	// runs on a context of its own because the service's has ended.
+	// The loop has returned, so no refresh can land after the sign-out, which runs on a context of
+	// its own because the service's has ended.
 	signOutContext, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if _, signOutErr := session.SignOut(signOutContext, signout.WithLocalScope()); signOutErr != nil {
@@ -94,9 +90,9 @@ func run(ctx context.Context, client *auth.Client, email, password string) error
 	return err
 }
 
-// verifyPeriodically reads the session's access token at once and then every
-// five seconds, verifying each with GetClaims, until ctx is done. It returns
-// nil once ctx is done and the error of a read or verification that failed.
+// verifyPeriodically reads the session's access token at once and then every five seconds,
+// verifying each with GetClaims, until ctx is done. It returns nil once ctx is done and the error
+// of a read or verification that failed.
 func verifyPeriodically(ctx context.Context, client *auth.Client, session *auth.Session) error {
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()

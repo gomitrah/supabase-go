@@ -12,8 +12,8 @@ import (
 	"github.com/supabase/supabase-go/core/configuration"
 )
 
-// redirectStart is the URL each redirect test sends its request to, the one
-// redirectingTransport answers with a redirect.
+// redirectStart is the URL each redirect test sends its request to, the one redirectingTransport
+// answers with a redirect.
 const redirectStart = "https://PROJECT_ID.supabase.co/start"
 
 // arrival is a request as redirectingTransport received it.
@@ -23,9 +23,8 @@ type arrival struct {
 	body   string
 }
 
-// redirectingTransport stands in for the network. It answers a request for
-// redirectStart with a 307 redirect to location and any other request with a
-// 200, recording every request it receives.
+// redirectingTransport stands in for the network. It answers a request for redirectStart with a 307
+// redirect to location and any other request with a 200, recording every request it receives.
 type redirectingTransport struct {
 	location string
 	arrivals []arrival
@@ -49,18 +48,16 @@ func (tr *redirectingTransport) RoundTrip(request *http.Request) (*http.Response
 	return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: http.NoBody, Request: request}, nil
 }
 
-// hop is the URL a request was sent to and the Authorization header it
-// carried.
+// hop is the URL a request was sent to and the Authorization header it carried.
 type hop struct {
 	url           string
 	authorization string
 }
 
-// TestRedirects proves that the configured HTTP client follows a redirect only
-// within the scheme and host, port included, of the request it was sent, as
-// the client's own policy decides there. A redirect anywhere else ends the
-// call at the redirect response, whatever that policy, so the project key,
-// the global headers and the request body reach no other scheme or host.
+// TestRedirects proves that the configured HTTP client follows a redirect only within the scheme
+// and host, port included, of the request it was sent, as the client's own policy decides there. A
+// redirect anywhere else ends the call at the redirect response, whatever that policy, so the
+// project key, the global headers and the request body reach no other scheme or host.
 func TestRedirects(t *testing.T) {
 	const userAuthorization = "Bearer user-token"
 	const payload = `{"password":"correct horse battery staple"}`

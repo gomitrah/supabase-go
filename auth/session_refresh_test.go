@@ -15,17 +15,16 @@ import (
 	"github.com/supabase/supabase-go/auth/internal/testkit"
 )
 
-// retryWaits are the waits before each retry of a refresh, before variation:
-// the first and then each doubled to the ceiling of thirty seconds, the retry
-// after the last of them being the last.
+// retryWaits are the waits before each retry of a refresh, before variation: the first and then
+// each doubled to the ceiling of thirty seconds, the retry after the last of them being the last.
 var retryWaits = []time.Duration{
 	200 * time.Millisecond, 400 * time.Millisecond, 800 * time.Millisecond, 1600 * time.Millisecond,
 	3200 * time.Millisecond, 6400 * time.Millisecond, 12800 * time.Millisecond, 25600 * time.Millisecond,
 	30 * time.Second,
 }
 
-// assertWaitedAbout asserts that later was sent wait after earlier, varied by
-// up to a quarter either way.
+// assertWaitedAbout asserts that later was sent wait after earlier, varied by up to a quarter
+// either way.
 func assertWaitedAbout(t *testing.T, earlier, later recordedRequest, wait time.Duration) {
 	t.Helper()
 	if gap := later.at.Sub(earlier.at); gap < wait*3/4 || gap >= wait*5/4 {

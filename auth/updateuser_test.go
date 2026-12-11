@@ -15,8 +15,8 @@ import (
 	"github.com/supabase/supabase-go/auth/signout"
 )
 
-// updatedUserDocument is sessionUserDocument with a plan added to its user
-// metadata: the profile the server answers an update with.
+// updatedUserDocument is sessionUserDocument with a plan added to its user metadata: the profile
+// the server answers an update with.
 func updatedUserDocument(t *testing.T) string {
 	t.Helper()
 	var document map[string]any
@@ -35,8 +35,7 @@ func updatedUserDocument(t *testing.T) string {
 	return string(updated)
 }
 
-// assertUpdatedUser asserts user is the served profile with the plan the
-// update added.
+// assertUpdatedUser asserts user is the served profile with the plan the update added.
 func assertUpdatedUser(t *testing.T, user *auth.User) {
 	t.Helper()
 	if user == nil {

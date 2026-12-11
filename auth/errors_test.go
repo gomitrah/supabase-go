@@ -20,8 +20,8 @@ func TestErrorMessage(t *testing.T) {
 	}
 }
 
-// TestErrorShapesFromServer drives the Auth server's error-response shapes
-// through GetUser and asserts how each parses into [*auth.Error].
+// TestErrorShapesFromServer drives the Auth server's error-response shapes through GetUser and
+// asserts how each parses into [*auth.Error].
 func TestErrorShapesFromServer(t *testing.T) {
 	cases := []struct {
 		name        string

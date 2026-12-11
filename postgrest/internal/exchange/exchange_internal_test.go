@@ -5,8 +5,8 @@ import (
 	"time"
 )
 
-// TestRetryDelay pins the delay computation: exponential doubling from one
-// second, displaced by a parseable positive whole-seconds Retry-After.
+// TestRetryDelay pins the delay computation: exponential doubling from one second, displaced by a
+// parseable positive whole-seconds Retry-After.
 func TestRetryDelay(t *testing.T) {
 	testCases := []struct {
 		name       string

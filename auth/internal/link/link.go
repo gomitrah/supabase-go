@@ -1,12 +1,11 @@
-// Package link owns the admin generate-link request: the [Request] value the
-// public builder and mode types wrap, accumulated phase by phase and marshaled
-// once at send time.
+// Package link owns the admin generate-link request: the [Request] value the public builder and
+// mode types wrap, accumulated phase by phase and marshaled once at send time.
 package link
 
 import "maps"
 
-// Request is the state of one generate-link request. Methods return modified
-// copies, and WithData clones its map, so forked builders never alias.
+// Request is the state of one generate-link request. Methods return modified copies, and WithData
+// clones its map, so forked builders never alias.
 type Request struct {
 	mode       string
 	email      string
@@ -43,16 +42,16 @@ func (r Request) WithNewEmail(newEmail string) Request {
 	return r
 }
 
-// WithData returns the request holding its own clone of data, so a caller's
-// later writes to the map never reach a request already built.
+// WithData returns the request holding its own clone of data, so a caller's later writes to the map
+// never reach a request already built.
 func (r Request) WithData(data map[string]any) Request {
 	r.data = maps.Clone(data)
 	return r
 }
 
-// payload is the generate_link wire body. Type and email are always sent,
-// empty or not, because the server requires both and rejects their absence
-// with its own message; the rest is sent only when set.
+// payload is the generate_link wire body. Type and email are always sent, empty or not, because the
+// server requires both and rejects their absence with its own message; the rest is sent only when
+// set.
 type payload struct {
 	Type       string         `json:"type"`
 	Email      string         `json:"email"`

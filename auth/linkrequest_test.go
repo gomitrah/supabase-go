@@ -49,9 +49,9 @@ func TestGenerateLinkRequestShape(t *testing.T) {
 	}
 }
 
-// TestLinkRequestForksDoNotAlias proves the builder is a value: a shared base
-// forks into two independent requests, and metadata is cloned when set, so a
-// caller's later map writes never reach a request already built.
+// TestLinkRequestForksDoNotAlias proves the builder is a value: a shared base forks into two
+// independent requests, and metadata is cloned when set, so a caller's later map writes never reach
+// a request already built.
 func TestLinkRequestForksDoNotAlias(t *testing.T) {
 	recorder := newAdminServer(t)
 	admin := recorder.admin(t)

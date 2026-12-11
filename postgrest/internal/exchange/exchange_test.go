@@ -18,8 +18,8 @@ import (
 	"github.com/supabase/supabase-go/postgrest/internal/respond"
 )
 
-// newClient builds a Client sending to the test server, with automatic
-// retries off so a failure surfaces on the attempt that caused it.
+// newClient builds a Client sending to the test server, with automatic retries off so a failure
+// surfaces on the attempt that caused it.
 func newClient(t *testing.T, server *httptest.Server) exchange.Client {
 	t.Helper()
 	baseURL, err := url.Parse(server.URL)
@@ -29,9 +29,9 @@ func newClient(t *testing.T, server *httptest.Server) exchange.Client {
 	return exchange.New(server.Client(), *baseURL, false)
 }
 
-// TestDoReportsNon2xxAsResultNotError pins the package's side of the error
-// boundary: a completed exchange comes back as a Result whatever its status
-// code, body intact, leaving user-facing failure shaping to the caller.
+// TestDoReportsNon2xxAsResultNotError pins the package's side of the error boundary: a completed
+// exchange comes back as a Result whatever its status code, body intact, leaving user-facing
+// failure shaping to the caller.
 func TestDoReportsNon2xxAsResultNotError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusNotFound)
@@ -51,14 +51,12 @@ func TestDoReportsNon2xxAsResultNotError(t *testing.T) {
 	}
 }
 
-// clientFunc is a configuration.HTTPClient that answers through the function
-// itself.
+// clientFunc is a configuration.HTTPClient that answers through the function itself.
 type clientFunc func(*http.Request) (*http.Response, error)
 
 func (f clientFunc) Do(httpRequest *http.Request) (*http.Response, error) { return f(httpRequest) }
 
-// failingBody is a response body read from its Reader whose Close returns
-// closeErr.
+// failingBody is a response body read from its Reader whose Close returns closeErr.
 type failingBody struct {
 	io.Reader
 	closeErr error
@@ -66,9 +64,8 @@ type failingBody struct {
 
 func (b failingBody) Close() error { return b.closeErr }
 
-// TestDoFailsOnABodyThatCannotBeReadInFull pins that a response body that
-// cannot be read in full or closed fails the exchange, and is not retried
-// even when its status would be.
+// TestDoFailsOnABodyThatCannotBeReadInFull pins that a response body that cannot be read in full or
+// closed fails the exchange, and is not retried even when its status would be.
 func TestDoFailsOnABodyThatCannotBeReadInFull(t *testing.T) {
 	broken := errors.New("broken")
 	cases := []struct {
@@ -100,9 +97,8 @@ func TestDoFailsOnABodyThatCannotBeReadInFull(t *testing.T) {
 	}
 }
 
-// TestDoPropagatesResolverErrorsVerbatim pins the token side of the error
-// boundary: a resolver's error ends the exchange as the call's error,
-// unwrapped, before any request is sent.
+// TestDoPropagatesResolverErrorsVerbatim pins the token side of the error boundary: a resolver's
+// error ends the exchange as the call's error, unwrapped, before any request is sent.
 func TestDoPropagatesResolverErrorsVerbatim(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Error("the server was reached, want resolution to fail the exchange before any I/O")
@@ -120,11 +116,10 @@ func TestDoPropagatesResolverErrorsVerbatim(t *testing.T) {
 	}
 }
 
-// TestWithMethodsDeriveCopiesLeavingTheReceiverUntouched pins the value
-// contract the With methods share: the derived copy carries the change and
-// the client it came from does not, exercised through WithAccept as the
-// representative and observed on the wire. The first request also pins the
-// construction-time Accept default.
+// TestWithMethodsDeriveCopiesLeavingTheReceiverUntouched pins the value contract the With methods
+// share: the derived copy carries the change and the client it came from does not, exercised
+// through WithAccept as the representative and observed on the wire. The first request also pins
+// the construction-time Accept default.
 func TestWithMethodsDeriveCopiesLeavingTheReceiverUntouched(t *testing.T) {
 	var (
 		mutex   sync.Mutex

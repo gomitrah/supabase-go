@@ -583,6 +583,12 @@ features:
       - auth/otp.TypePhoneChange
       - auth/otp.TypeRecovery
       - auth/otp.TypeSMS
+  client.observability.client_info:
+    status: partially_implemented
+    note: |
+      No option for a library to append parameters of its own. A platform the
+      spec's table does not list is sent by its product name, such as "FreeBSD",
+      rather than the name the Go runtime reports for it ("freebsd").
   client.observability.diagnostic_logging:
     status: implemented
     symbols:

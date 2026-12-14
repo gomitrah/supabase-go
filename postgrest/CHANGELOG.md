@@ -5,6 +5,17 @@ All notable changes to this module will be documented in this file.
 This module is one of a number of modules defined in a multi-module repository.
 Refer to [GitHub `../DEVELOPMENT.md`](https://github.com/supabase/supabase-go/blob/main/DEVELOPMENT.md#changelogs) for further details on structure and format, and to [GitHub `../CHANGELOG.md`](https://github.com/supabase/supabase-go/blob/main/CHANGELOG.md) for sibling modules.
 
+## Unreleased
+
+### Fixed
+
+Aligns how our automatic retries wait between attempts with the [cross-SDK automatic retry spec](https://github.com/supabase/sdk/blob/ed04f1b542daf0c3227d2a565879ed2c09e06a5f/packages/capability-matrix/specs/database/configuration/auto_retry.md) for the `database.configuration.auto_retry` capability:
+
+- the wait before a retry is now a random time of up to 1s, 2s or 4s, where before it was exactly 1s, 2s or 4s
+- a `Retry-After` header that gives an HTTP date is now read, and the retry waits until that date, where before a date was ignored
+- a `Retry-After` over 30 seconds now stops the retries and the read fails with that response, where before the client waited the full time and retried
+- a read whose context ends during the wait after a transport failure now fails with the context's error, where before it failed with the transport failure
+
 ## `v0.1.0-alpha.6` (2026-12-09)
 
 ### Fixed

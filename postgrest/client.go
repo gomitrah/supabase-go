@@ -20,11 +20,12 @@ import (
 // HTTP 503, HTTP 520 or a transport error. A construction-time client timeout
 // ([configuration.WithHTTPClient]) applies to each attempt separately and a timed-out attempt
 // retries like any other transport failure, so bound a whole read, backoff included, through ctx.
-// It waits 1s, 2s then 4s between attempts, or the whole seconds a Retry-After response header asks
-// for when that is one or more, and gives up after three retries, surfacing the final failure. A
-// response whose body cannot be read in full or closed is not retried, and its failure is returned.
-// Each retried attempt carries an X-Retry-Count header. Requests are never retried once ctx is
-// done, and requests with any other HTTP method are never retried.
+// Before each retry it waits a random duration of up to 1s, 2s then 4s. A 503 or 520 whose
+// Retry-After response header asks for one to thirty seconds, as a number of seconds or as an HTTP
+// date, is retried after exactly that wait instead. One that asks for longer is not retried. The
+// client gives up after three retries, surfacing the final failure. A response whose body cannot be
+// read in full or closed is not retried, and its failure is returned. Each retried attempt carries
+// an X-Retry-Count header. Requests with any other HTTP method are never retried.
 //
 // A Client authenticates with the project API key alone. [Client.WithAccessTokenProvider] derives a
 // copy that also acts for one signed-in end user. When the server answers such a copy's request

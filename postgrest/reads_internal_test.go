@@ -16,27 +16,6 @@ import (
 	"github.com/supabase/supabase-go/postgrest/internal/respond"
 )
 
-// The tests in this file substitute internal/exchange's RetrySleep seam, so they must not call
-// t.Parallel: parallel tests would race on the variable.
-
-// stubRetrySleep replaces RetrySleep for the duration of the test with an instantaneous recorder of
-// the delays the exchange asked for. Like the real sleep, the stub reports the context's error,
-// instead of recording, once the context has ended.
-func stubRetrySleep(t *testing.T) *[]time.Duration {
-	t.Helper()
-	original := exchange.RetrySleep
-	t.Cleanup(func() { exchange.RetrySleep = original })
-	recorded := &[]time.Duration{}
-	exchange.RetrySleep = func(ctx context.Context, duration time.Duration) error {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		*recorded = append(*recorded, duration)
-		return nil
-	}
-	return recorded
-}
-
 // scriptedResponse is one step of a scriptedServer's answer sequence.
 type scriptedResponse struct {
 	status     int
@@ -71,27 +50,39 @@ func scriptedServer(t *testing.T, script ...scriptedResponse) (*httptest.Server,
 	return server, retryCounts
 }
 
-// newRetryTestClient builds a client at the given test server with the given options.
-func newRetryTestClient(t *testing.T, serverURL string, options ...configuration.Option) *Client {
+// newRetryTestClient builds a client for the test server at serverURL, with the given options, and
+// returns it with the list of waits its retries ask for. The client never waits: it adds each wait
+// to the list and carries on. Its random number is always 1, so each backoff in the list is the
+// longest it can be: 1s, 2s then 4s.
+func newRetryTestClient(t *testing.T, serverURL string, options ...configuration.Option) (*Client, *[]time.Duration) {
 	t.Helper()
+	recorded := &[]time.Duration{}
+	sleep := func(ctx context.Context, duration time.Duration) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		*recorded = append(*recorded, duration)
+		return nil
+	}
 	client, err := New(serverURL, "TEST_API_KEY", options...)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	return client
+	return &Client{
+		exchange: client.exchange.WithRetrySleep(sleep).WithRetryRandom(func() float64 { return 1 }),
+	}, recorded
 }
 
 // TestCollectRetriesOn520UntilSuccess drives the whole loop: two transient 520s then success, with
 // the exponential delays and the X-Retry-Count tagging observable on the way through.
 func TestCollectRetriesOn520UntilSuccess(t *testing.T) {
-	sleeps := stubRetrySleep(t)
 	server, retryCounts := scriptedServer(
 		t,
 		scriptedResponse{status: 520},
 		scriptedResponse{status: 520},
 		scriptedResponse{status: http.StatusOK, body: "[]"},
 	)
-	client := newRetryTestClient(t, server.URL)
+	client, sleeps := newRetryTestClient(t, server.URL)
 
 	rows, response, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
 	if err != nil {
@@ -114,13 +105,12 @@ func TestCollectRetriesOn520UntilSuccess(t *testing.T) {
 // TestCollectRetriesOn503HonoringRetryAfter proves a parseable Retry-After header replaces the
 // computed backoff.
 func TestCollectRetriesOn503HonoringRetryAfter(t *testing.T) {
-	sleeps := stubRetrySleep(t)
 	server, retryCounts := scriptedServer(
 		t,
 		scriptedResponse{status: http.StatusServiceUnavailable, retryAfter: "7"},
 		scriptedResponse{status: http.StatusOK, body: "[]"},
 	)
-	client := newRetryTestClient(t, server.URL)
+	client, sleeps := newRetryTestClient(t, server.URL)
 
 	_, response, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
 	if err != nil {
@@ -137,15 +127,14 @@ func TestCollectRetriesOn503HonoringRetryAfter(t *testing.T) {
 	}
 }
 
-// TestCollectRetriesOn503WithZeroRetryAfter proves a Retry-After of zero seconds, the header
-// PostgREST sends with every 503, leaves the computed backoff in place.
+// TestCollectRetriesOn503WithZeroRetryAfter proves a Retry-After of zero seconds is ignored: the
+// read waits the same backoff as with no header.
 func TestCollectRetriesOn503WithZeroRetryAfter(t *testing.T) {
-	sleeps := stubRetrySleep(t)
 	server, retryCounts := scriptedServer(
 		t,
 		scriptedResponse{status: http.StatusServiceUnavailable, retryAfter: "0"},
 	)
-	client := newRetryTestClient(t, server.URL)
+	client, sleeps := newRetryTestClient(t, server.URL)
 
 	rows, response, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
 	var postgrestError *Error
@@ -166,11 +155,26 @@ func TestCollectRetriesOn503WithZeroRetryAfter(t *testing.T) {
 	}
 }
 
-// TestCollectOn503WithRetryAfterOverThirtySeconds proves a Retry-After over thirty seconds, as
-// PostgREST sends from v16.7 once it has answered 503 five times in a row, is waited in full before
-// the retry.
+// TestCollectScalesBackoffByRandomNumber proves the random number scales each backoff: with the
+// number fixed at a quarter, the three waits are a quarter of 1s, 2s and 4s.
+func TestCollectScalesBackoffByRandomNumber(t *testing.T) {
+	server, _ := scriptedServer(t, scriptedResponse{status: 520})
+	base, sleeps := newRetryTestClient(t, server.URL)
+	client := &Client{exchange: base.exchange.WithRetryRandom(func() float64 { return 0.25 })}
+
+	if _, _, err := Collect(t.Context(), client, From[map[string]any]("instruments")); err == nil {
+		t.Fatal("Collect succeeded, want an error")
+	}
+	want := []time.Duration{250 * time.Millisecond, 500 * time.Millisecond, time.Second}
+	if !slices.Equal(*sleeps, want) {
+		t.Errorf("delays = %v, want %v", *sleeps, want)
+	}
+}
+
+// TestCollectOn503WithRetryAfterOverThirtySeconds proves a read is not retried when a 503 asks for
+// a wait of over thirty seconds, as PostgREST does from v16.7 after five 503s in a row. Collect
+// sends one request, waits for nothing and returns the 503 as an *Error carrying its code.
 func TestCollectOn503WithRetryAfterOverThirtySeconds(t *testing.T) {
-	sleeps := stubRetrySleep(t)
 	server, retryCounts := scriptedServer(
 		t,
 		scriptedResponse{
@@ -180,34 +184,38 @@ func TestCollectOn503WithRetryAfterOverThirtySeconds(t *testing.T) {
 		},
 		scriptedResponse{status: http.StatusOK, body: "[]"},
 	)
-	client := newRetryTestClient(t, server.URL)
+	client, sleeps := newRetryTestClient(t, server.URL)
 
-	_, response, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
-	if err != nil {
-		t.Fatalf("Collect: %v", err)
+	_, _, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
+	var postgrestError *Error
+	if !errors.As(err, &postgrestError) {
+		t.Fatalf("want *Error in the chain, got %T: %v", err, err)
 	}
-	if response.HTTPStatus != http.StatusOK {
-		t.Errorf("HTTPStatus = %d, want %d", response.HTTPStatus, http.StatusOK)
+	if postgrestError.HTTPStatus != http.StatusServiceUnavailable {
+		t.Errorf("HTTPStatus = %d, want %d", postgrestError.HTTPStatus, http.StatusServiceUnavailable)
 	}
-	if got := len(*retryCounts); got != 2 {
-		t.Errorf("requests = %d, want 2", got)
+	if postgrestError.Code != "PGRST002" {
+		t.Errorf("Code = %q, want %q", postgrestError.Code, "PGRST002")
 	}
-	if want := []time.Duration{32 * time.Second}; !slices.Equal(*sleeps, want) {
-		t.Errorf("delays = %v, want %v", *sleeps, want)
+	if got := len(*retryCounts); got != 1 {
+		t.Errorf("requests = %d, want 1", got)
+	}
+	if len(*sleeps) != 0 {
+		t.Errorf("delays = %v, want none", *sleeps)
 	}
 }
 
-// TestCollectOn503WithRetryAfterDate proves a Retry-After given as an HTTP date goes unread, so the
-// retry waits the first backoff.
+// TestCollectOn503WithRetryAfterDate proves a read waits until the date a Retry-After header gives.
+// The header states whole seconds, so the test accepts any wait up to ten seconds that is longer
+// than the longest backoff.
 func TestCollectOn503WithRetryAfterDate(t *testing.T) {
-	sleeps := stubRetrySleep(t)
 	retryAt := time.Now().Add(10 * time.Second).UTC().Format(http.TimeFormat)
 	server, retryCounts := scriptedServer(
 		t,
 		scriptedResponse{status: http.StatusServiceUnavailable, retryAfter: retryAt},
 		scriptedResponse{status: http.StatusOK, body: "[]"},
 	)
-	client := newRetryTestClient(t, server.URL)
+	client, sleeps := newRetryTestClient(t, server.URL)
 
 	_, response, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
 	if err != nil {
@@ -219,8 +227,8 @@ func TestCollectOn503WithRetryAfterDate(t *testing.T) {
 	if got := len(*retryCounts); got != 2 {
 		t.Errorf("requests = %d, want 2", got)
 	}
-	if want := []time.Duration{time.Second}; !slices.Equal(*sleeps, want) {
-		t.Errorf("delays = %v, want %v", *sleeps, want)
+	if len(*sleeps) != 1 || (*sleeps)[0] <= 4*time.Second || (*sleeps)[0] > 10*time.Second {
+		t.Errorf("delays = %v, want one of up to 10s and longer than any backoff", *sleeps)
 	}
 }
 
@@ -228,9 +236,8 @@ func TestCollectOn503WithRetryAfterDate(t *testing.T) {
 // the initial attempt plus MaximumRetries re-sends, and the final failure surfaces as the typed
 // PostgREST error.
 func TestCollectStopsAfterMaximumRetries(t *testing.T) {
-	sleeps := stubRetrySleep(t)
 	server, retryCounts := scriptedServer(t, scriptedResponse{status: 520})
-	client := newRetryTestClient(t, server.URL)
+	client, sleeps := newRetryTestClient(t, server.URL)
 
 	rows, response, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
 	var postgrestError *Error
@@ -253,12 +260,11 @@ func TestCollectStopsAfterMaximumRetries(t *testing.T) {
 
 // TestCollectDoesNotRetryNonRetryableStatus proves a non-transient failure is never re-sent.
 func TestCollectDoesNotRetryNonRetryableStatus(t *testing.T) {
-	sleeps := stubRetrySleep(t)
 	server, retryCounts := scriptedServer(t, scriptedResponse{
 		status: http.StatusBadRequest,
 		body:   `{"message":"malformed filter","code":"PGRST100"}`,
 	})
-	client := newRetryTestClient(t, server.URL)
+	client, sleeps := newRetryTestClient(t, server.URL)
 
 	_, _, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
 	if _, ok := errors.AsType[*Error](err); !ok {
@@ -289,9 +295,8 @@ func (f *faultyTransport) RoundTrip(request *http.Request) (*http.Response, erro
 // TestCollectRetriesTransportError proves transport-level failures retry without any server
 // response to script: two failed round trips, then the request reaches the server and succeeds.
 func TestCollectRetriesTransportError(t *testing.T) {
-	sleeps := stubRetrySleep(t)
 	server, retryCounts := scriptedServer(t, scriptedResponse{status: http.StatusOK, body: "[]"})
-	client := newRetryTestClient(t, server.URL,
+	client, sleeps := newRetryTestClient(t, server.URL,
 		configuration.WithHTTPClient(&http.Client{Transport: &faultyTransport{remainingFailures: 2}}))
 
 	_, response, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
@@ -313,9 +318,8 @@ func TestCollectRetriesTransportError(t *testing.T) {
 // TestCollectDoesNotRetryWhenDisabledByClient proves the construction-time switch: with
 // WithRetry(false) a transient failure surfaces immediately.
 func TestCollectDoesNotRetryWhenDisabledByClient(t *testing.T) {
-	sleeps := stubRetrySleep(t)
 	server, retryCounts := scriptedServer(t, scriptedResponse{status: 520})
-	client := newRetryTestClient(t, server.URL, configuration.WithRetry(false))
+	client, sleeps := newRetryTestClient(t, server.URL, configuration.WithRetry(false))
 
 	_, _, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
 	if err == nil {
@@ -334,9 +338,8 @@ func TestCollectDoesNotRetryWhenDisabledByClient(t *testing.T) {
 // option follow the client default again.
 func TestCollectPerReadRetryOverridesClient(t *testing.T) {
 	t.Run("opts a retrying client out", func(t *testing.T) {
-		stubRetrySleep(t)
 		server, retryCounts := scriptedServer(t, scriptedResponse{status: 520})
-		client := newRetryTestClient(t, server.URL)
+		client, _ := newRetryTestClient(t, server.URL)
 		query := From[map[string]any]("instruments")
 
 		if _, _, err := Collect(t.Context(), client, query, WithRetry(false)); err == nil {
@@ -356,9 +359,8 @@ func TestCollectPerReadRetryOverridesClient(t *testing.T) {
 	})
 
 	t.Run("opts a non-retrying client in", func(t *testing.T) {
-		stubRetrySleep(t)
 		server, retryCounts := scriptedServer(t, scriptedResponse{status: 520})
-		client := newRetryTestClient(t, server.URL, configuration.WithRetry(false))
+		client, _ := newRetryTestClient(t, server.URL, configuration.WithRetry(false))
 		query := From[map[string]any]("instruments")
 
 		if _, _, err := Collect(t.Context(), client, query, WithRetry(true)); err == nil {
@@ -384,7 +386,6 @@ func TestCollectPerReadRetryOverridesClient(t *testing.T) {
 // attempt may fail as a transport error or deliver its 520 - both paths must stop retrying and
 // surface the cancellation.
 func TestCollectAbandonsRetryWhenContextEnds(t *testing.T) {
-	stubRetrySleep(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
@@ -400,7 +401,7 @@ func TestCollectAbandonsRetryWhenContextEnds(t *testing.T) {
 		writer.WriteHeader(520)
 	}))
 	t.Cleanup(server.Close)
-	client := newRetryTestClient(t, server.URL)
+	client, _ := newRetryTestClient(t, server.URL)
 
 	_, _, err := Collect(ctx, client, From[map[string]any]("instruments"))
 	if !errors.Is(err, context.Canceled) {
@@ -414,26 +415,26 @@ func TestCollectAbandonsRetryWhenContextEnds(t *testing.T) {
 }
 
 // TestCollectOnCancellationDuringWaitAfterTransportError proves what a read returns when its
-// context is canceled during the wait that follows a transport failure: the transport failure, not
-// the cancellation.
+// context is canceled during the wait that follows a transport failure: the cancellation, not the
+// transport failure.
 func TestCollectOnCancellationDuringWaitAfterTransportError(t *testing.T) {
-	stubRetrySleep(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	exchange.RetrySleep = func(waitContext context.Context, _ time.Duration) error {
+	cancelDuringWait := func(waitContext context.Context, _ time.Duration) error {
 		cancel()
 		return waitContext.Err()
 	}
 	server, retryCounts := scriptedServer(t, scriptedResponse{status: http.StatusOK, body: "[]"})
-	client := newRetryTestClient(t, server.URL,
+	base, _ := newRetryTestClient(t, server.URL,
 		configuration.WithHTTPClient(&http.Client{Transport: &faultyTransport{remainingFailures: 1}}))
+	client := &Client{exchange: base.exchange.WithRetrySleep(cancelDuringWait)}
 
 	_, _, err := Collect(ctx, client, From[map[string]any]("instruments"))
-	if err == nil || !strings.Contains(err.Error(), "simulated transport failure") {
-		t.Fatalf("err = %v, want the simulated transport failure", err)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("errors.Is(err, context.Canceled) = false, want true: %v", err)
 	}
-	if errors.Is(err, context.Canceled) {
-		t.Errorf("errors.Is(err, context.Canceled) = true, want false: %v", err)
+	if strings.Contains(err.Error(), "simulated transport failure") {
+		t.Errorf("err = %v, want the cancellation without the transport failure", err)
 	}
 	if got := len(*retryCounts); got != 0 {
 		t.Errorf("requests reaching the server = %d, want 0", got)
@@ -455,9 +456,8 @@ func TestWritesAreNeverRetried(t *testing.T) {
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			stubRetrySleep(t)
 			server, retryCounts := scriptedServer(t, scriptedResponse{status: http.StatusServiceUnavailable})
-			client := newRetryTestClient(t, server.URL)
+			client, _ := newRetryTestClient(t, server.URL)
 
 			if _, err := Execute(t.Context(), client, testCase.mutation, WithRetry(true)); err == nil {
 				t.Fatal("Execute succeeded, want an error")
@@ -468,9 +468,6 @@ func TestWritesAreNeverRetried(t *testing.T) {
 		})
 	}
 }
-
-// The access-token resolution and renewal tests share the RetrySleep stub, so like the rest of this
-// file they must not call t.Parallel.
 
 // recordingScriptedServer starts a test server answering each request with the next scripted
 // response (repeating the last once the script is exhausted) and recording a clone of each
@@ -523,14 +520,14 @@ var unauthorized = scriptedResponse{
 // rather than re-asking the provider: a 503 then 200 sees the provider called once and both
 // attempts carrying the identical bearer token, the second tagged as a retry.
 func TestExecuteRetryReusesResolvedAccessToken(t *testing.T) {
-	stubRetrySleep(t)
 	server, headers := recordingScriptedServer(
 		t,
 		scriptedResponse{status: http.StatusServiceUnavailable},
 		scriptedResponse{status: http.StatusOK, body: "[]"},
 	)
 	provider, calls := countingProvider("token-1", "token-2")
-	client := newRetryTestClient(t, server.URL).WithAccessTokenProvider(provider)
+	base, _ := newRetryTestClient(t, server.URL)
+	client := base.WithAccessTokenProvider(provider)
 
 	if _, _, err := Collect(t.Context(), client, From[map[string]any]("instruments")); err != nil {
 		t.Fatalf("Collect: %v", err)
@@ -557,14 +554,14 @@ func TestExecuteRetryReusesResolvedAccessToken(t *testing.T) {
 // renewed token at once: a 401 then 200 sees the provider called twice, the second request carrying
 // the fresh token and a retry tag, and no backoff along the way.
 func TestExecuteRenewsAccessTokenAfterRejection(t *testing.T) {
-	sleeps := stubRetrySleep(t)
 	server, headers := recordingScriptedServer(
 		t,
 		unauthorized,
 		scriptedResponse{status: http.StatusOK, body: "[]"},
 	)
 	provider, calls := countingProvider("token-1", "token-2")
-	client := newRetryTestClient(t, server.URL).WithAccessTokenProvider(provider)
+	base, sleeps := newRetryTestClient(t, server.URL)
+	client := base.WithAccessTokenProvider(provider)
 
 	_, response, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
 	if err != nil {
@@ -598,14 +595,14 @@ func TestExecuteRenewsAccessTokenAfterRejection(t *testing.T) {
 // transient retries: an Insert (POST) answered 401 then 201 renews and succeeds, because a 401
 // precedes statement execution.
 func TestExecuteRenewalAppliesToMutations(t *testing.T) {
-	stubRetrySleep(t)
 	server, headers := recordingScriptedServer(
 		t,
 		unauthorized,
 		scriptedResponse{status: http.StatusCreated, body: "[]"},
 	)
 	provider, calls := countingProvider("token-1", "token-2")
-	client := newRetryTestClient(t, server.URL).WithAccessTokenProvider(provider)
+	base, _ := newRetryTestClient(t, server.URL)
+	client := base.WithAccessTokenProvider(provider)
 
 	_, err := Execute(
 		t.Context(), client,
@@ -630,15 +627,14 @@ func TestExecuteRenewalAppliesToMutations(t *testing.T) {
 // with retries disabled a 401 still renews, while a 503 surfaces at once.
 func TestExecuteRenewalIgnoresRetryToggle(t *testing.T) {
 	t.Run("a 401 still renews with retries disabled", func(t *testing.T) {
-		stubRetrySleep(t)
 		server, headers := recordingScriptedServer(
 			t,
 			unauthorized,
 			scriptedResponse{status: http.StatusOK, body: "[]"},
 		)
 		provider, calls := countingProvider("token-1", "token-2")
-		client := newRetryTestClient(t, server.URL, configuration.WithRetry(false)).
-			WithAccessTokenProvider(provider)
+		base, _ := newRetryTestClient(t, server.URL, configuration.WithRetry(false))
+		client := base.WithAccessTokenProvider(provider)
 
 		if _, _, err := Collect(t.Context(), client, From[map[string]any]("instruments")); err != nil {
 			t.Fatalf("Collect: %v", err)
@@ -652,11 +648,10 @@ func TestExecuteRenewalIgnoresRetryToggle(t *testing.T) {
 	})
 
 	t.Run("a 503 still surfaces immediately with retries disabled", func(t *testing.T) {
-		stubRetrySleep(t)
 		server, headers := recordingScriptedServer(t, scriptedResponse{status: http.StatusServiceUnavailable})
 		provider, calls := countingProvider("token-1")
-		client := newRetryTestClient(t, server.URL, configuration.WithRetry(false)).
-			WithAccessTokenProvider(provider)
+		base, _ := newRetryTestClient(t, server.URL, configuration.WithRetry(false))
+		client := base.WithAccessTokenProvider(provider)
 
 		_, _, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
 		var postgrestError *Error
@@ -679,10 +674,10 @@ func TestExecuteRenewalIgnoresRetryToggle(t *testing.T) {
 // answers 401 sees the initial send plus MaximumRetries renewals, each bearing a distinct token,
 // then the 401 surfaces with no backoff along the way.
 func TestExecuteRenewalBudgetExhausted(t *testing.T) {
-	sleeps := stubRetrySleep(t)
 	server, headers := recordingScriptedServer(t, unauthorized)
 	provider, calls := countingProvider("token-1", "token-2", "token-3", "token-4")
-	client := newRetryTestClient(t, server.URL).WithAccessTokenProvider(provider)
+	base, sleeps := newRetryTestClient(t, server.URL)
+	client := base.WithAccessTokenProvider(provider)
 
 	_, _, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
 	var postgrestError *Error
@@ -713,14 +708,14 @@ func TestExecuteRenewalBudgetExhausted(t *testing.T) {
 // provider answered 401 then 200 for the byte-identical token still recovers, so clock-skew and
 // signing-key-rotation windows are not mistaken for a dead credential.
 func TestExecuteRenewalReSendsUnchangedToken(t *testing.T) {
-	stubRetrySleep(t)
 	server, headers := recordingScriptedServer(
 		t,
 		unauthorized,
 		scriptedResponse{status: http.StatusOK, body: "[]"},
 	)
 	provider, calls := countingProvider("token-unchanged")
-	client := newRetryTestClient(t, server.URL).WithAccessTokenProvider(provider)
+	base, _ := newRetryTestClient(t, server.URL)
+	client := base.WithAccessTokenProvider(provider)
 
 	if _, _, err := Collect(t.Context(), client, From[map[string]any]("instruments")); err != nil {
 		t.Fatalf("Collect: %v", err)
@@ -743,7 +738,6 @@ func TestExecuteRenewalReSendsUnchangedToken(t *testing.T) {
 // wrapped and matchable, an empty token surfaces ErrMissingAccessToken, and neither re-sends.
 func TestExecuteRenewalProviderFailureFailsCall(t *testing.T) {
 	t.Run("a renewal error fails the call wrapped", func(t *testing.T) {
-		stubRetrySleep(t)
 		server, headers := recordingScriptedServer(t, unauthorized)
 		sentinel := errors.New("refresh failed")
 		calls := 0
@@ -754,7 +748,8 @@ func TestExecuteRenewalProviderFailureFailsCall(t *testing.T) {
 			}
 			return "", sentinel
 		}
-		client := newRetryTestClient(t, server.URL).WithAccessTokenProvider(provider)
+		base, _ := newRetryTestClient(t, server.URL)
+		client := base.WithAccessTokenProvider(provider)
 
 		_, _, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
 		if !errors.Is(err, sentinel) {
@@ -769,7 +764,6 @@ func TestExecuteRenewalProviderFailureFailsCall(t *testing.T) {
 	})
 
 	t.Run("a renewal empty token fails with ErrMissingAccessToken", func(t *testing.T) {
-		stubRetrySleep(t)
 		server, headers := recordingScriptedServer(t, unauthorized)
 		calls := 0
 		provider := func(context.Context) (string, error) {
@@ -779,7 +773,8 @@ func TestExecuteRenewalProviderFailureFailsCall(t *testing.T) {
 			}
 			return "", nil
 		}
-		client := newRetryTestClient(t, server.URL).WithAccessTokenProvider(provider)
+		base, _ := newRetryTestClient(t, server.URL)
+		client := base.WithAccessTokenProvider(provider)
 
 		_, _, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
 		if !errors.Is(err, ErrMissingAccessToken) {
@@ -796,7 +791,6 @@ func TestExecuteRenewalProviderFailureFailsCall(t *testing.T) {
 // provider once (the renewal made while budget remained), backs off only for the two 503s and
 // surfaces the final 401.
 func TestExecuteSharedBudgetAcrossTransientAndRenewal(t *testing.T) {
-	sleeps := stubRetrySleep(t)
 	server, headers := recordingScriptedServer(
 		t,
 		scriptedResponse{status: http.StatusServiceUnavailable},
@@ -805,7 +799,8 @@ func TestExecuteSharedBudgetAcrossTransientAndRenewal(t *testing.T) {
 		unauthorized,
 	)
 	provider, calls := countingProvider("token-1", "token-2")
-	client := newRetryTestClient(t, server.URL).WithAccessTokenProvider(provider)
+	base, sleeps := newRetryTestClient(t, server.URL)
+	client := base.WithAccessTokenProvider(provider)
 
 	_, _, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
 	var postgrestError *Error
@@ -833,12 +828,11 @@ func TestExecuteSharedBudgetAcrossTransientAndRenewal(t *testing.T) {
 // TestExecuteNoRenewalWithoutProvider proves the renewal branch needs a provider-resolved token on
 // the wire: a base client answered 401 sends exactly one request and surfaces the error directly.
 func TestExecuteNoRenewalWithoutProvider(t *testing.T) {
-	stubRetrySleep(t)
 	server, headers := recordingScriptedServer(t, scriptedResponse{
 		status: http.StatusUnauthorized,
 		body:   `{"message":"anonymous role disabled","code":"PGRST302"}`,
 	})
-	client := newRetryTestClient(t, server.URL)
+	client, _ := newRetryTestClient(t, server.URL)
 
 	_, _, err := Collect(t.Context(), client, From[map[string]any]("instruments"))
 	var postgrestError *Error

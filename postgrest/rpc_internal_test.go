@@ -7,9 +7,6 @@ import (
 	"github.com/supabase/supabase-go/postgrest/internal/exchange"
 )
 
-// The tests in this file substitute internal/exchange's RetrySleep seam through stubRetrySleep, so
-// they must not call t.Parallel.
-
 // TestRPCPostModesAreNeverRetried proves every POST-verb function call is sent exactly once even
 // with retries forced on, because only GET and HEAD are retryable: the rows, value and void shapes
 // all ride a POST.
@@ -42,9 +39,8 @@ func TestRPCPostModesAreNeverRetried(t *testing.T) {
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			stubRetrySleep(t)
 			server, retryCounts := scriptedServer(t, scriptedResponse{status: http.StatusServiceUnavailable})
-			client := newRetryTestClient(t, server.URL)
+			client, _ := newRetryTestClient(t, server.URL)
 
 			if err := testCase.invoke(t, client); err == nil {
 				t.Fatal("call succeeded, want an error")
@@ -82,9 +78,8 @@ func TestRPCReadOnlyModesAreRetried(t *testing.T) {
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			stubRetrySleep(t)
 			server, retryCounts := scriptedServer(t, scriptedResponse{status: http.StatusServiceUnavailable})
-			client := newRetryTestClient(t, server.URL)
+			client, _ := newRetryTestClient(t, server.URL)
 
 			if err := testCase.invoke(t, client); err == nil {
 				t.Fatal("call succeeded, want an error")
@@ -101,9 +96,8 @@ func TestRPCReadOnlyModesAreRetried(t *testing.T) {
 // [WithRetry]. The call is a POST, which [Client] never retries. So it is sent once before it
 // fails.
 func TestRPCReadOnlyNullArgumentRetries(t *testing.T) {
-	stubRetrySleep(t)
 	server, retryCounts := scriptedServer(t, scriptedResponse{status: http.StatusServiceUnavailable})
-	client := newRetryTestClient(t, server.URL)
+	client, _ := newRetryTestClient(t, server.URL)
 
 	_, _, err := CollectRaw(
 		t.Context(),

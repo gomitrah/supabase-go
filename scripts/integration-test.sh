@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Run the integration tests and example programs against a local Supabase
-# stack, exactly as CI does. Always destroys the stack on exit, including on
-# failure. The stack runs on the Supabase CLI's native runtime, as processes on
-# this machine with no container engine. Requires a platform that runtime
-# supports (see DEVELOPMENT.md, Integration tests) and curl. Run from the
-# repository root.
+# stack, exactly as CI does. Then run the test packages under asuser/es512
+# against a second stack, whose auth service signs access tokens with ES512.
+# One stack is up at a time: the first is destroyed before the second starts.
+# Always destroys the stack that is up on exit, including on failure. A stack
+# runs on the Supabase CLI's native runtime, as processes on this machine with
+# no container engine. Requires a platform that runtime supports (see
+# DEVELOPMENT.md, Integration tests) and curl. Run from the repository root.
 #
 # The Supabase CLI binary is fetched from its pinned GitHub release, verified
 # against a committed SHA-256 and installed into Go's own bin directory (GOBIN,
@@ -15,8 +17,8 @@
 #
 # Bump SUPABASE_CLI_VERSION and the checksums together, via
 # scripts/upgrade-to-latest-supabase-cli.sh. If the new CLI changes the
-# config schema then integration-testing/supabase/config.jsonc may also need
-# to be updated.
+# config schema then each stack's config.jsonc under integration-testing/ may
+# also need to be updated.
 set -euo pipefail
 
 source "$(dirname "$0")/common.sh"
@@ -71,39 +73,59 @@ fi
 
 echo "Integration Test..."
 
-# The CLI is pointed at a disposable copy of the committed integration-testing/
-# project directory, because it writes state (the service version lock, its
-# lease and .gitignore entries) under supabase/ in whatever project it runs.
+# One stack is up at a time: the script destroys the first before it starts the
+# second. ${stack} names the current stack by its committed folder under
+# integration-testing/. ${project_directory} is the directory it runs from.
+
+# Make $1 the current stack and make its project directory.
+#
+# The CLI reads a project from the supabase/ folder of the directory it is
+# pointed at, and writes state there (the service version lock, its lease and
+# .gitignore entries). So a stack runs from a disposable project directory,
+# whose supabase/ folder is a copy of the committed folder.
+#
 # The copy keeps the committed tree pristine by construction, and read-only
 # checkouts (such as a read-only guest mount) work. The CLI identifies a stack
 # by its project directory, so each run's copy starts a stack of its own.
 # Every invocation names the copy by its absolute path, so the EXIT trap
 # destroys that stack from whatever directory the script is in by then.
-project_directory="$(mktemp -d)"
-cp -R integration-testing/. "${project_directory}/"
-
-cleanup() {
-  echo "==> destroying local stack"
-  "${SUPABASE_CLI}" --workdir "${project_directory}" stack destroy --yes || true
-  rm -rf "${project_directory}"
+copy_project() {
+  stack="$1"
+  project_directory="$(mktemp -d)"
+  cp -R "integration-testing/${stack}" "${project_directory}/supabase"
 }
-trap 'cleanup; print_finish_time' EXIT
 
+# Start the current stack and read its URL and keys for the tests.
+#
 # --runtime native runs each service as a process on the host, where the CLI
 # would otherwise take Docker wherever it answers, so no machine needs a
 # container engine and every machine runs the stack the same way. --eager
 # starts every enabled service before start returns and turns off the idle
 # stop that would otherwise end a service after a minute without traffic.
-echo "==> starting local stack (pinned CLI $("${SUPABASE_CLI}" --version))"
-"${SUPABASE_CLI}" --workdir "${project_directory}" start --runtime native --eager
+#
+# `status --env` prints KEY='value' lines quoted for the shell, and
+# --output-format text keeps that form when the CLI detects a coding agent,
+# which it would otherwise answer in JSON. PUBLISHABLE_KEY is the successor to
+# the deprecated ANON_KEY. SECRET_KEY is the privileged counterpart. Neither is
+# exported here: each is handed below only to the code whose posture holds it.
+start_stack() {
+  "${SUPABASE_CLI}" --workdir "${project_directory}" start --runtime native --eager
+  eval "$("${SUPABASE_CLI}" --workdir "${project_directory}" status --env --output-format text)"
+}
 
-# Read the stack's URL and keys for the tests. `status --env` prints
-# KEY='value' lines quoted for the shell, and --output-format text keeps that
-# form when the CLI detects a coding agent, which it would otherwise answer in
-# JSON. PUBLISHABLE_KEY is the successor to the deprecated ANON_KEY. SECRET_KEY
-# is the privileged counterpart. Neither is exported here: each is handed below
-# only to the code whose posture holds it.
-eval "$("${SUPABASE_CLI}" --workdir "${project_directory}" status --env --output-format text)"
+# Destroy the current stack and remove its project directory.
+destroy_stack() {
+  echo "==> destroying local stack"
+  "${SUPABASE_CLI}" --workdir "${project_directory}" stack destroy --yes
+  rm -rf "${project_directory}"
+}
+
+copy_project supabase
+# A stack that never started cannot be destroyed. The trap goes on all the
+# same, to remove the project directory and print the finish time.
+trap 'destroy_stack || true; print_finish_time' EXIT
+echo "==> starting local stack (pinned CLI $("${SUPABASE_CLI}" --version))"
+start_stack
 
 # The modules with an adjacent integrationtest module, the root module as '.' -
 # deliberately a curated subset of the workspace (core has none), so this is
@@ -113,6 +135,10 @@ eval "$("${SUPABASE_CLI}" --workdir "${project_directory}" status --env --output
 # modules from the local tree.
 modules=(. postgrest auth)
 
+# Run the integration test packages that belong on the stack that is up. A
+# package under an asuser/es512 directory belongs on the supabase-es512 stack
+# alone, and every other package on the supabase stack alone.
+#
 # Every package in an integrationtest module sits under one of two posture
 # directories, and the stack's keys reach a package by that posture alone. An
 # asuser package acts as a signed-in user: it gets the publishable key only,
@@ -125,44 +151,56 @@ modules=(. postgrest auth)
 # name. The listing is captured before the loop so a failing `go list` stops
 # the script under `set -e` instead of running nothing, and an empty array is
 # never expanded, which bash 3.2 (macOS) refuses under `set -u`.
-echo "==> running integration tests (-race)"
-for module in "${modules[@]}"; do
-  echo "==> ${module}"
-  (
-    cd "${module}/integrationtest"
-    export GOWORK=off
-    packages="$(go list ./...)"
-    if [[ -z "${packages}" ]]; then
-      echo "${module}/integrationtest: go list found no packages" >&2
-      exit 1
-    fi
-    asuser_packages=()
-    asproject_packages=()
-    while IFS= read -r package; do
-      case "${package}" in
-        */integrationtest/asuser | */integrationtest/asuser/*) asuser_packages+=("${package}") ;;
-        */integrationtest/asproject | */integrationtest/asproject/*) asproject_packages+=("${package}") ;;
-        *)
-          echo "${package}: an integration test package lives under asuser/ or asproject/ - see DEVELOPMENT.md, Integration tests" >&2
-          exit 1
-          ;;
-      esac
-    done <<< "${packages}"
-    if [[ "${#asuser_packages[@]}" -gt 0 ]]; then
-      echo "==> ${module}: as a signed-in user (publishable key only)"
-      SUPABASE_URL="${API_URL}" \
-      SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY}" \
-        env -u SUPABASE_SECRET_KEY go test -v -race -shuffle=on "${asuser_packages[@]}"
-    fi
-    if [[ "${#asproject_packages[@]}" -gt 0 ]]; then
-      echo "==> ${module}: as the project (secret key)"
-      SUPABASE_URL="${API_URL}" \
-      SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY}" \
-      SUPABASE_SECRET_KEY="${SECRET_KEY}" \
-        go test -v -race -shuffle=on "${asproject_packages[@]}"
-    fi
-  )
-done
+run_integration_tests() {
+  local module
+  echo "==> running integration tests on the ${stack} stack (-race)"
+  for module in "${modules[@]}"; do
+    echo "==> ${module}"
+    (
+      cd "${module}/integrationtest"
+      export GOWORK=off
+      packages="$(go list ./...)"
+      if [[ -z "${packages}" ]]; then
+        echo "${module}/integrationtest: go list found no packages" >&2
+        exit 1
+      fi
+      asuser_packages=()
+      asproject_packages=()
+      while IFS= read -r package; do
+        case "${package}" in
+          */integrationtest/asuser/es512 | */integrationtest/asuser/es512/*) package_stack=supabase-es512 ;;
+          *) package_stack=supabase ;;
+        esac
+        if [[ "${package_stack}" != "${stack}" ]]; then
+          continue
+        fi
+        case "${package}" in
+          */integrationtest/asuser | */integrationtest/asuser/*) asuser_packages+=("${package}") ;;
+          */integrationtest/asproject | */integrationtest/asproject/*) asproject_packages+=("${package}") ;;
+          *)
+            echo "${package}: an integration test package lives under asuser/ or asproject/ - see DEVELOPMENT.md, Integration tests" >&2
+            exit 1
+            ;;
+        esac
+      done <<< "${packages}"
+      if [[ "${#asuser_packages[@]}" -gt 0 ]]; then
+        echo "==> ${module}: as a signed-in user (publishable key only)"
+        SUPABASE_URL="${API_URL}" \
+        SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY}" \
+          env -u SUPABASE_SECRET_KEY go test -v -race -shuffle=on "${asuser_packages[@]}"
+      fi
+      if [[ "${#asproject_packages[@]}" -gt 0 ]]; then
+        echo "==> ${module}: as the project (secret key)"
+        SUPABASE_URL="${API_URL}" \
+        SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY}" \
+        SUPABASE_SECRET_KEY="${SECRET_KEY}" \
+          go test -v -race -shuffle=on "${asproject_packages[@]}"
+      fi
+    )
+  done
+}
+
+run_integration_tests
 
 # Sign a new user up over the Auth REST API, as an application's own sign-up
 # flow does, and print Auth's JSON answer. $1 is the email address and $2 the
@@ -316,5 +354,18 @@ for example in $(enumerate_example_modules); do
     esac
   )
 done
+
+# The supabase-es512 stack, whose auth service signs access tokens with ES512,
+# serves the test packages under asuser/es512. The first stack must be gone
+# before it starts, so a first stack that cannot be destroyed stops the run
+# here.
+destroy_stack
+copy_project supabase-es512
+# The stack's signing key is made anew for each run, so the repository holds no
+# private key.
+( cd integration-testing/testkit && GOWORK=off go run ./es512-signing-key ) > "${project_directory}/supabase/signing_keys.json"
+echo "==> starting the ES512 local stack"
+start_stack
+run_integration_tests
 
 echo "✅ Integration Test Passed."

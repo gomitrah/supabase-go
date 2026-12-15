@@ -144,7 +144,7 @@ The checks above need only the repository's own toolchains (Go, plus Node for th
 ./scripts/integration-test.sh
 ```
 
-The script starts the stack against a disposable copy of [`integration-testing/`](integration-testing/), running each `integrationtest` module's tests under `-race`, and destroys the stack on exit. A plain `go test ./...` in a published module never runs these tests - each `integrationtest` directory is its own non-published module outside its parent's package pattern, and the tests are environment-gated besides - so `./scripts/check-all-except-integration-tests.sh` never needs the stack by construction.
+The script starts the stack against a disposable copy of [`integration-testing/supabase/`](integration-testing/supabase/), running each `integrationtest` module's tests under `-race`, and destroys the stack on exit. A plain `go test ./...` in a published module never runs these tests - each `integrationtest` directory is its own non-published module outside its parent's package pattern, and the tests are environment-gated besides - so `./scripts/check-all-except-integration-tests.sh` never needs the stack by construction.
 
 Before a push, run the checks and then the integration tests in one go, stopping at the first that fails:
 
@@ -175,6 +175,21 @@ The script refuses a package under neither directory rather than run it, so a te
 The split makes the posture of a test a fact of its path. A test under `asuser` proves what a program holding the publishable key can do and cannot do: Row Level Security applies to every data-plane call it makes, and the admin surface refuses it. Nothing in the package can reach for the secret key to arrange a fixture or to assert an outcome, so the test cannot pass for a reason the program it models would not have. A test under `asproject` proves the privileged side. The SDK carries any key as an opaque credential and never checks which it holds, so the test tree is where the two postures become structural.
 
 Choose the directory by what the test holds. A test that needs only the publishable key belongs under `asuser`, even when its subject is the admin surface. A test that needs the secret key belongs under `asproject`. A test placed under `asuser` that reaches for the secret key fails in `testkit.SecretCredentials` with this rule, which is the first thing a misplaced test sees.
+
+#### A second stack for ES512
+
+We plan to recommend ES384 and ES512 signing keys for Auth once they are available ([Post-quantum cryptography and your Supabase project](https://supabase.com/blog/post-quantum-cryptography-and-your-supabase-project)). `GetClaims` verifies such a token inside the SDK, with no request to Auth. So the SDK has to read a key and a signature exactly as Auth writes them. If the SDK reads either one wrongly, `GetClaims` rejects valid tokens. The second stack shows, before any project moves, that `GetClaims` verifies an ES512 token that a Supabase Auth server signed.
+
+Unit tests cannot show that. The `auth` module's unit tests take their ES512 tokens and keys from this SDK's test code and from an RFC example. While the unit tests show that the SDK follows the standard, only a token and a key set from a real Auth server instance show that the SDK accepts what that Auth server produces.
+
+An Auth server can only sign with one key, so one stack can only cover a single algorithm. Our integration tests' primary stack signs with ES256, the default for new projects. This second stack ([`supabase-es512`](integration-testing/supabase-es512/)) signs with ES512. The packages under `asuser/es512` run against it. ES384 has no stack yet, because the Auth server in the Supabase CLI that we pin cannot sign with it.
+
+The second stack has one job: sign an ES512 token and publish the key that verifies it. Expect these limits:
+
+- **It spawns only what Auth needs**: No test on it uses another service.
+- **It signs ES512 tokens but does not accept them**: We do not offer ES512 keys yet, in hosted projects or in the Supabase CLI. The CLI gives Auth a fixed list of the algorithms to accept in a request: HS256, RS256 and ES256. Auth still signs with the ES512 key that the script gives it. `GetClaims` needs only a signed token and the published key from Auth, so the stack does its job.
+
+This second integration testing stack will exist for as long as the SDK verifies ES512 tokens and the primary stack signs with a different algorithm. We'll remove it if we drop ES512 support, or if the primary stack moves to ES512.
 
 ### Example programs
 
@@ -472,7 +487,7 @@ Integration tests run against a version-pinned Supabase CLI release, fetched and
 ./scripts/upgrade-to-latest-supabase-cli.sh
 ```
 
-It discovers the latest release from the version tags on [supabase/cli](https://github.com/supabase/cli), fetches that release's published `checksums.txt` and rewrites `SUPABASE_CLI_VERSION` and the three `cli_sha256` values in lockstep, each checksum looked up by its archive name. It is idempotent: when the pin already matches the latest release it reports that and changes nothing. After a bump, review the [release notes](https://github.com/supabase/cli/releases) for anything affecting [`integration-testing/supabase/config.jsonc`](integration-testing/supabase/config.jsonc) and for changes to the stack backend's commands the script runs (`start`, `status --env` and `stack destroy`), since that backend is experimental. Then run the integration tests to prove the new pin fetches, verifies and starts the stack:
+It discovers the latest release from the version tags on [supabase/cli](https://github.com/supabase/cli), fetches that release's published `checksums.txt` and rewrites `SUPABASE_CLI_VERSION` and the three `cli_sha256` values in lockstep, each checksum looked up by its archive name. It is idempotent: when the pin already matches the latest release it reports that and changes nothing. After a bump, review the [release notes](https://github.com/supabase/cli/releases) for anything affecting [`integration-testing/supabase/config.jsonc`](integration-testing/supabase/config.jsonc) or [`integration-testing/supabase-es512/config.jsonc`](integration-testing/supabase-es512/config.jsonc), and for changes to the stack backend's commands the script runs (`start`, `status --env` and `stack destroy`), since that backend is experimental. Then run the integration tests to prove the new pin fetches, verifies and starts the stack:
 
 ```bash
 ./scripts/integration-test.sh

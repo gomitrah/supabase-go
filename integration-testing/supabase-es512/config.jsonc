@@ -1,0 +1,69 @@
+// The local stack for the integration tests under asuser/es512, matching the
+// CLI version pinned in scripts/integration-test.sh (SUPABASE_CLI_VERSION).
+//
+// The tests exercise the auth service alone, which signs access tokens with
+// ES512. Every other service is disabled. The pinned CLI starts the auth
+// service accepting HS256, RS256 and ES256 tokens alone, so that service does
+// not accept the access tokens it signs. No port is set, so the CLI gives each
+// stack free ports of its own.
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+
+  "api": {
+    "enabled": false
+  },
+
+  "db": {
+    "seed": {
+      // No seed file exists for this stack, and the CLI warns on start when it
+      // finds none.
+      "enabled": false
+    }
+  },
+
+  "auth": {
+    // Not committed. scripts/integration-test.sh writes this file beside its
+    // copy of this config on each run: one new key on the P-521 curve, which
+    // the auth service signs with as ES512.
+    "signing_keys_path": "./signing_keys.json",
+
+    // The pinned CLI signs its own anon and service_role tokens with the first
+    // signing key, and its signer refuses a P-521 key. Setting both tokens
+    // stops it signing. Neither value is a token, so the auth service's admin
+    // endpoints refuse the secret key.
+    "anon_key": "not-an-anon-token",
+    "service_role_key": "not-a-service-role-token"
+  },
+
+  "studio": {
+    "enabled": false
+  },
+
+  "local_smtp": {
+    "enabled": false
+  },
+
+  "realtime": {
+    "enabled": false
+  },
+
+  "storage": {
+    "enabled": false
+  },
+
+  "edge_runtime": {
+    "enabled": false
+  },
+
+  "analytics": {
+    "enabled": false
+  },
+
+  "experimental": {
+    // Runs start, status and stop on the CLI's stack backend and turns on its
+    // stack commands.
+    "stack": {
+      "enabled": true
+    }
+  }
+}

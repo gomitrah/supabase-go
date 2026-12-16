@@ -98,6 +98,7 @@ func TestGetClaimsAlgorithmBinding(t *testing.T) {
 	ed448PublicKey := base64.RawURLEncoding.EncodeToString(make([]byte, 57))
 	otherP384Key := testkit.NewES384(t, "kid-1").PublicJWK()
 	otherP521Key := testkit.NewES512(t, "kid-1").PublicJWK()
+	modulusOf512Bits := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{0xFF}, 64))
 	testCases := []struct {
 		name              string
 		signer            testkit.Signer
@@ -124,6 +125,11 @@ func TestGetClaimsAlgorithmBinding(t *testing.T) {
 		// one is the Auth server's to verify, never an error here. Its key id prompts no look at
 		// the JWK Set.
 		{"header naming an algorithm this client does not know", testkit.NewES256(t, "kid-1").ProposingAlgorithm("ML-DSA-65"), nil, nil, 1, 0},
+
+		// Go refuses to verify with an RSA key under 1024 bits, which it judges insecure. GetClaims
+		// fails the token without asking the Auth server. It must not accept a token signed with
+		// such a key, even when the server does.
+		{"RSA key of 512 bits", testkit.NewRS256(t, "kid-1"), map[string]any{"n": modulusOf512Bits}, auth.ErrInvalidSignature, 0, 1},
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {

@@ -1,6 +1,7 @@
 package key_test
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -168,6 +169,7 @@ func TestVerifyBinding(t *testing.T) {
 	rsaSigner := testkit.NewRS256(t, "kid-1")
 	edSigner := testkit.NewEdDSA(t, "kid-1")
 	ed448PublicKey := base64.RawURLEncoding.EncodeToString(make([]byte, 57))
+	modulusOf512Bits := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{0xFF}, 64))
 	testCases := []struct {
 		name         string
 		signer       testkit.Signer
@@ -193,6 +195,18 @@ func TestVerifyBinding(t *testing.T) {
 		{"EC key whose point is not on its curve", p256Signer.ProposingAlgorithm("ES384"), map[string]any{"crv": "P-384", "alg": "ES384"}, "unusable"},
 		{"RSA key whose material does not import", rsaSigner, map[string]any{"n": "%"}, "unusable"},
 		{"Ed25519 key of the wrong size", edSigner, map[string]any{"x": base64.RawURLEncoding.EncodeToString(make([]byte, 31))}, "unusable"},
+
+		// rsa.VerifyPKCS1v15 refuses to verify with an RSA key under 1024 bits, which Go judges
+		// insecure. Verify reports that as a signature that does not verify, never as ErrUnusable.
+		// On ErrUnusable, GetClaims sends the token to the Auth server and returns its claims if
+		// the server accepts it. It must not accept a token signed with a key this weak, even when
+		// the server does.
+		{"RSA key of 512 bits", rsaSigner, map[string]any{"n": modulusOf512Bits}, "does not verify"},
+
+		// rsa.VerifyPKCS1v15 also refuses an RSA key whose exponent is even, which is invalid and
+		// not weak. Only the text of Go's error tells that refusal from the one for a weak key, so
+		// Verify reports this key the same way: a signature that does not verify, not ErrUnusable.
+		{"RSA key whose exponent is even", rsaSigner, map[string]any{"e": "Ag"}, "does not verify"},
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {

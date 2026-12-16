@@ -13,6 +13,12 @@ The following documents will be helpful:
 
 When removing why-content from an existing comment, check whether [`decisions.md`](../../../decisions.md) already records it and move it there in the same change if not.
 
+## Convention Goes Unsaid
+
+A comment states only what its reader could not assume. Behavior every well-behaved Go API would reasonably be expected to promise should not be described, aligning with the principle of "convention over configuration" where that convention does not need to be explicitly documented by our SDK. For example, returning ctx's error once ctx ends is a common case within a function implementation that does not need documenting by us as it would be reasonable for a user to expect us to do that by Go conventions.
+
+Test each sentence by its opposite. If no well-behaved Go API would do the opposite, the sentence states convention, so delete it. Where an API departs from convention, the comment says so.
+
 ## Wrapping Go Comments
 
 `scripts/lint.sh` fails a Go comment line wider than 100 columns, indentation included, where a tab counts as four columns. The two numbers are the `limit` and `tabWidth` constants of the [`commentwidth`](../../../tools/go/sdkchecker/commentwidth/commentwidth.go) analyzer.
